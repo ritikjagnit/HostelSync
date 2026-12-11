@@ -9,7 +9,6 @@ export default function ResidentIdCardModal({ student, onClose }) {
   };
 
   const enrollment = student.enrollmentNumber || 'ENR-2026-SAK';
-  const qrString = `HOSTEL-RESIDENT:${enrollment}:${student.roomNumber || '104'}`;
 
   return (
     <div className="id-card-modal-overlay" onClick={onClose}>

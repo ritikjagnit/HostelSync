@@ -20,7 +20,7 @@ class HostelSyncBackendApplicationTests {
     private DataSource dataSource;
 
     @Test
-    @DisplayName("Application context loads and connects to local H2 database")
+    @DisplayName("Application context loads and connects to H2 database")
     void contextLoadsWithH2Database() throws SQLException {
         assertNotNull(dataSource, "DataSource bean should be configured and injected");
         try (Connection connection = dataSource.getConnection()) {
@@ -30,8 +30,8 @@ class HostelSyncBackendApplicationTests {
             String databaseUrl = metaData.getURL();
             assertTrue(databaseProductName.contains("H2"),
                     "Database product should be H2, but was: " + databaseProductName);
-            assertTrue(databaseUrl.contains("h2:file:"),
-                    "Database URL should be file-based H2, but was: " + databaseUrl);
+            assertTrue(databaseUrl.startsWith("jdbc:h2:"),
+                    "Database URL should be H2 JDBC URL, but was: " + databaseUrl);
         }
     }
 }

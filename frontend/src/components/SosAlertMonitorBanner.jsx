@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import './SosAlertMonitorBanner.css';
 
-export default function SosAlertMonitorBanner({ role = 'WARDEN' }) {
+export default function SosAlertMonitorBanner({ role: _role = 'WARDEN' }) {
   const { authFetch } = useAuth();
 
   const [activeAlerts, setActiveAlerts] = useState([]);

@@ -85,7 +85,7 @@ const DEFAULT_INSTITUTIONAL_COMPLAINTS = [
   }
 ];
 
-export default function StudentComplaintSection({ currentRoomNumber = '', hostelName = '' }) {
+export default function StudentComplaintSection({ currentRoomNumber = '', hostelName: _hostelName = '' }) {
   const { authFetch } = useAuth();
 
   const [complaints, setComplaints] = useState([]);

@@ -59,8 +59,6 @@ export default function FeeManagerSection({ role = 'STUDENT' }) {
     remarks: ''
   });
 
-  const isStaff = role === 'ADMIN';
-
   const loadData = useCallback(async () => {
     setLoading(true);
     setFeedbackError('');

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getApiUrl } from '../config/api';
+import { API_BASE_URL, getApiUrl } from '../config/api';
 import './HealthChecker.css';
 
 export default function HealthChecker() {
@@ -135,19 +135,19 @@ export default function HealthChecker() {
               <div className="status-banner warning">
                 <div className="banner-icon">!</div>
                 <div className="banner-content">
-                  <strong>Backend Service Not Detected on Port 8080</strong>
-                  <span>The frontend is running, but the Spring Boot backend is currently offline.</span>
+                  <strong>Backend Service Unreachable ({API_BASE_URL})</strong>
+                  <span>The Spring Boot API may be offline or waking up from cloud sleep (30–50s on free tier).</span>
                 </div>
               </div>
 
               <div className="troubleshoot-guide">
-                <p className="guide-title">How to start the Spring Boot backend:</p>
+                <p className="guide-title">How to verify or run the Spring Boot backend locally:</p>
                 <div className="code-block-cmd">
                   <code>cd backend</code>
-                  <code>mvn spring-boot:run</code>
+                  <code>.\mvnw.cmd spring-boot:run</code>
                 </div>
                 <p className="guide-note">
-                  Once started, the backend will listen on <code>http://localhost:8080</code> and handle <code>/api/health</code> requests.
+                  Local server listens on <code>http://localhost:8080</code> and exposes <code>/api/health</code>. In cloud mode, click Check Health again after ~30 seconds.
                 </p>
               </div>
             </div>
@@ -157,7 +157,7 @@ export default function HealthChecker() {
             <div className="health-footer-info">
               <span>Last checked at: {lastChecked}</span>
               <span className="separator">&bull;</span>
-              <span>Proxy target: <code>http://localhost:8080</code></span>
+              <span>API target: <code>{API_BASE_URL}</code></span>
             </div>
           )}
         </div>

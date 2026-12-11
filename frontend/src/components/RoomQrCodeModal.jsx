@@ -9,7 +9,6 @@ export default function RoomQrCodeModal({ room, hostelName, onClose }) {
   };
 
   const roomNo = room.roomNumber || '104';
-  const qrString = `HOSTEL-ROOM:${hostelName || 'Sahyadri'}:${roomNo}`;
 
   return (
     <div className="room-qr-modal-overlay" onClick={onClose}>

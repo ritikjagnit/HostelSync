@@ -91,7 +91,7 @@ function getTodayDayOfWeek() {
 }
 
 export default function MessManagementSection({ role = 'STUDENT' }) {
-  const { authFetch, user } = useAuth();
+  const { authFetch } = useAuth();
 
   const [activeDay, setActiveDay] = useState(getTodayDayOfWeek());
   const [weeklyMenu, setWeeklyMenu] = useState([]);
@@ -102,12 +102,12 @@ export default function MessManagementSection({ role = 'STUDENT' }) {
     qualityRating: 4.1
   });
   const [feedbacks, setFeedbacks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [_loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [feedbackSuccess, setFeedbackSuccess] = useState('');
   const [feedbackError, setFeedbackError] = useState('');
   const [rebateDays, setRebateDays] = useState(4);
-  const [customTotalHostellers, setCustomTotalHostellers] = useState(150);
+  const [customTotalHostellers] = useState(150);
   const [customAwayCount, setCustomAwayCount] = useState(18);
   const [showCalculator, setShowCalculator] = useState(false);
 
@@ -179,7 +179,7 @@ export default function MessManagementSection({ role = 'STUDENT' }) {
     } finally {
       setLoading(false);
     }
-  }, [authFetch, apiBase]);
+  }, [authFetch, apiBase, role]);
 
   useEffect(() => {
     loadMessData();

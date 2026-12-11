@@ -11,7 +11,6 @@ import {
   IconGraduationCap,
   IconShield,
   IconCheck,
-  IconArrowRight,
   IconRoom
 } from './icons/PortalIcons';
 import './HostelLandingPage.css';

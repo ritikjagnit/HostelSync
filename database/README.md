@@ -1,23 +1,34 @@
-# HostelSync — Database Setup & Architecture Guide
+# HostelSync — Database Schema & Persistence Architecture
 
 ## Overview
 
-HostelSync is designed with a flexible data layer:
-- **Phase 2A & 2B (Current)**: **H2 Database** configured in persistent **file-based mode** with core JPA entities implemented for Government Polytechnic Sakoli.
-- **Subsequent Phases**: **PostgreSQL** (version 15 or 16) as the production-grade, ACID-compliant relational database management system.
+HostelSync uses an ACID-compliant relational persistence layer managed by **Spring Data JPA** and **Hibernate**:
+- **Production / Local Runtime**: **PostgreSQL** (`jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:hostelsyncdb}`) configured in `backend/src/main/resources/application.properties` and provisioned on Render Cloud via `render.yaml`.
+- **Automated Test Profile**: **H2 In-Memory Database** running in `MODE=PostgreSQL` (`jdbc:h2:mem:testdb`) in `backend/src/test/resources/application.properties` so all 122 JUnit integration tests run reproducibly without mutating local database files.
 
 ---
 
-## 1. Implemented Core Domain Model (Phase 2B)
+## 1. Complete Entity-Relationship Diagram (15 Core Tables)
 
-The initial relational entity model is implemented using Spring Data JPA and Hibernate in `com.hostelsync.backend.entity`.
+All entities reside in `com.hostelsync.backend.entity`:
 
 ```mermaid
 erDiagram
-    USERS ||--|| STUDENTS : "identifies (1:1)"
+    USERS ||--o| STUDENTS : "maps_to (1:1)"
+    USERS ||--o{ WARDEN_HOSTEL_ASSIGNMENTS : "supervises"
+    HOSTELS ||--o{ WARDEN_HOSTEL_ASSIGNMENTS : "assigned_to"
     HOSTELS ||--|{ ROOMS : "contains (1:N)"
     STUDENTS ||--o{ ROOM_ALLOCATIONS : "holds (1:N)"
     ROOMS ||--o{ ROOM_ALLOCATIONS : "assigned_to (1:N)"
+    STUDENTS ||--o{ ATTENDANCES : "recorded_for"
+    STUDENTS ||--o{ GATE_PASSES : "requests"
+    STUDENTS ||--o{ COMPLAINTS : "files"
+    STUDENTS ||--o{ FEE_RECORDS : "billed_for"
+    STUDENTS ||--o{ MEAL_FEEDBACKS : "submits"
+    STUDENTS ||--o{ SOS_ALERTS : "triggers"
+    HOSTELS ||--o{ MESS_MENUS : "publishes"
+    HOSTELS ||--o{ HOSTEL_NOTICES : "targets"
+    HOSTEL_APPLICATIONS }o--o| STUDENTS : "converts_to"
 
     USERS {
         bigint id PK
@@ -62,100 +73,162 @@ erDiagram
         date vacating_date
         varchar status
     }
+
+    WARDEN_HOSTEL_ASSIGNMENTS {
+        bigint id PK
+        bigint warden_id FK
+        bigint hostel_id FK
+        timestamp assigned_at
+    }
+
+    HOSTEL_APPLICATIONS {
+        bigint id PK
+        varchar application_number UK
+        varchar full_name
+        varchar email
+        varchar enrollment_number
+        varchar course
+        integer semester
+        varchar gender
+        varchar category
+        double merit_percentage
+        double distance_from_college
+        varchar status
+        bigint allocated_hostel_id
+        bigint allocated_room_id
+        bigint student_id
+    }
+
+    ATTENDANCES {
+        bigint id PK
+        bigint student_id FK
+        date attendance_date
+        varchar status
+        bigint recorded_by FK
+        varchar remarks
+    }
+
+    GATE_PASSES {
+        bigint id PK
+        varchar pass_number UK
+        bigint student_id FK
+        bigint hostel_id FK
+        varchar pass_type
+        varchar purpose
+        varchar destination
+        timestamp out_time
+        timestamp expected_in_time
+        varchar status
+    }
+
+    COMPLAINTS {
+        bigint id PK
+        varchar ticket_number UK
+        bigint student_id FK
+        bigint hostel_id FK
+        bigint room_id FK
+        varchar category
+        varchar urgency
+        varchar status
+        varchar title
+        varchar description
+    }
+
+    FEE_RECORDS {
+        bigint id PK
+        varchar receipt_number UK
+        bigint student_id FK
+        bigint hostel_id FK
+        varchar academic_year
+        integer semester
+        varchar fee_type
+        double amount
+        double paid_amount
+        date due_date
+        varchar status
+    }
+
+    MESS_MENUS {
+        bigint id PK
+        bigint hostel_id FK
+        varchar day_of_week
+        varchar breakfast
+        varchar lunch
+        varchar snacks
+        varchar dinner
+    }
+
+    MEAL_FEEDBACKS {
+        bigint id PK
+        bigint student_id FK
+        bigint hostel_id FK
+        date feedback_date
+        varchar meal_type
+        integer rating
+        integer hygiene_rating
+    }
+
+    HOSTEL_NOTICES {
+        bigint id PK
+        varchar title
+        varchar content
+        varchar category
+        varchar priority
+        varchar target_audience
+        boolean is_pinned
+        bigint hostel_id FK
+    }
+
+    SOS_ALERTS {
+        bigint id PK
+        bigint student_id FK
+        bigint hostel_id FK
+        varchar room_number
+        varchar alert_type
+        varchar status
+        timestamp triggered_at
+        bigint resolved_by_user_id FK
+    }
 ```
 
-### Entity Specifications & Constraints
+---
 
-#### 1. `User` (`users` table)
-- `id` (BIGINT, Primary Key, Identity generated)
-- `fullName` (`full_name`, VARCHAR(100), NOT NULL)
-- `email` (`email`, VARCHAR(150), NOT NULL, UNIQUE)
-- `passwordHash` (`password_hash`, VARCHAR(255), NOT NULL, `@JsonIgnore`)
-- `role` (`role`, VARCHAR(20), NOT NULL, Enum: `ADMIN`, `WARDEN`, `STUDENT`)
-- `active` (`is_active`, BOOLEAN, NOT NULL, default: `true`)
-- `createdAt` (`created_at`, TIMESTAMP, NOT NULL, set automatically on persist)
+## 2. Implemented Tables & Constraints Summary
 
-#### 2. `Student` (`students` table)
-- `id` (BIGINT, Primary Key, Identity generated)
-- `enrollmentNumber` (`enrollment_number`, VARCHAR(50), NOT NULL, UNIQUE)
-- `course` (`course`, VARCHAR(100), NOT NULL)
-- `semester` (`semester`, INTEGER, NOT NULL, range 1–10)
-- `phone` (`phone`, VARCHAR(20), NOT NULL)
-- `user` (`user_id`, BIGINT, NOT NULL, UNIQUE, `@OneToOne(fetch = FetchType.LAZY)`)
-
-#### 3. `Hostel` (`hostels` table)
-- `id` (BIGINT, Primary Key, Identity generated)
-- `name` (`name`, VARCHAR(100), NOT NULL)
-- `hostelType` (`hostel_type`, VARCHAR(20), NOT NULL, Enum: `BOYS`, `GIRLS`)
-- `address` (`address`, VARCHAR(255), NOT NULL)
-- `active` (`is_active`, BOOLEAN, NOT NULL, default: `true`)
-
-#### 4. `Room` (`rooms` table)
-- `id` (BIGINT, Primary Key, Identity generated)
-- `roomNumber` (`room_number`, VARCHAR(20), NOT NULL)
-- `floor` (`floor`, INTEGER, NOT NULL, min: 0)
-- `capacity` (`capacity`, INTEGER, NOT NULL, min: 1)
-- `hostel` (`hostel_id`, BIGINT, NOT NULL, `@ManyToOne(fetch = FetchType.LAZY)`)
-- **Composite Unique Constraint**: `uk_hostel_room_number (hostel_id, room_number)` — prevents duplicate room numbers in the same hostel while permitting identical room numbers across different hostels.
-
-#### 5. `RoomAllocation` (`room_allocations` table)
-- `id` (BIGINT, Primary Key, Identity generated)
-- `student` (`student_id`, BIGINT, NOT NULL, `@ManyToOne(fetch = FetchType.LAZY)`)
-- `room` (`room_id`, BIGINT, NOT NULL, `@ManyToOne(fetch = FetchType.LAZY)`)
-- `allocationDate` (`allocation_date`, DATE, NOT NULL)
-- `vacatingDate` (`vacating_date`, DATE, NULLABLE)
-- `status` (`status`, VARCHAR(20), NOT NULL, Enum: `ACTIVE`, `COMPLETED`)
+| # | Table Name | JPA Entity | Unique / Integrity Constraints |
+|---|---|---|---|
+| 1 | `users` | `User` | `email` UNIQUE, BCrypt `password_hash`, `role` (`ADMIN`, `WARDEN`, `STUDENT`) |
+| 2 | `students` | `Student` | `enrollment_number` UNIQUE, `user_id` UNIQUE 1:1 FK |
+| 3 | `hostels` | `Hostel` | `hostel_type` (`BOYS`, `GIRLS`) |
+| 4 | `rooms` | `Room` | Composite UNIQUE `uk_hostel_room_number (hostel_id, room_number)` |
+| 5 | `room_allocations` | `RoomAllocation` | Pessimistic write lock during allocation; single `ACTIVE` allocation rule |
+| 6 | `warden_hostel_assignments` | `WardenHostelAssignment` | Composite UNIQUE `uk_warden_hostel (warden_id, hostel_id)` |
+| 7 | `hostel_applications` | `HostelApplication` | `application_number` UNIQUE, merit/distance criteria, approval workflow |
+| 8 | `attendances` | `Attendance` | Composite UNIQUE `uk_student_attendance_date (student_id, attendance_date)` |
+| 9 | `gate_passes` | `GatePass` | `pass_number` UNIQUE, indexed by student, hostel, status, out_time |
+| 10 | `complaints` | `Complaint` | `ticket_number` UNIQUE, category, urgency, resolution audit fields |
+| 11 | `fee_records` | `FeeRecord` | `receipt_number` UNIQUE, indexed by student, hostel, status, fee_type |
+| 12 | `mess_menus` | `MessMenu` | Composite UNIQUE `uk_hostel_day_of_week (hostel_id, day_of_week)` |
+| 13 | `meal_feedbacks` | `MealFeedback` | Indexed by student, hostel, and feedback_date |
+| 14 | `hostel_notices` | `HostelNotice` | Indexed by target_audience, category, priority, is_pinned |
+| 15 | `sos_alerts` | `SosAlert` | Indexed by status, triggered_at, hostel_id |
 
 ---
 
-## 2. Spring Data JPA Repositories
+## 3. PostgreSQL Setup (Local & Production)
 
-The persistence layer provides repositories with specialized query methods:
-- **`UserRepository`**: `findByEmail`, `existsByEmail`, `findByRole`, `findByActiveTrue`
-- **`StudentRepository`**: `findByEnrollmentNumber`, `existsByEnrollmentNumber`, `findByUserId`, `findByCourse`
-- **`HostelRepository`**: `findByActiveTrue`, `findByHostelType`, `findByHostelTypeAndActiveTrue`
-- **`RoomRepository`**: `findByHostelId`, `findByHostelIdAndFloor`, `findByHostelIdAndRoomNumber`, `existsByHostelIdAndRoomNumber`
-- **`RoomAllocationRepository`**: `findByStudentId`, `findByRoomId`, `findByStatus`, `findByStudentIdAndStatus`, `countByRoomIdAndStatus`
+Default local PostgreSQL connection properties in `backend/src/main/resources/application.properties`:
+- **JDBC URL**: `jdbc:postgresql://localhost:5432/hostelsyncdb`
+- **Username / Password**: overridable via `DB_USER` / `DB_PASSWORD` (or `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`).
+- **Schema Management**: `spring.jpa.hibernate.ddl-auto=update` with `org.hibernate.dialect.PostgreSQLDialect`.
 
----
-
-## 3. Current Phase Limitations
-
-To preserve strict separation of concerns and production readiness:
-1. **No Authentication / Registration Endpoints**: Public user creation and authentication endpoints are not exposed yet. They are planned for Phase 2C with Spring Security and JWT.
-2. **No Mock or Seed Data**: No fake student records, dummy users, or sample hostels are inserted on startup.
-3. **No Direct Entity Exposure**: Entities will be shielded behind DTOs in future API controllers.
-4. **Out of Scope for Phase 2B**: Gate passes, leave requests, maintenance complaints, and fee receipts will be implemented in subsequent phases.
-
----
-
-## 4. Local Development with H2 (File-Based Mode)
-
-H2 runs in **file-based persistent mode**, meaning database state persists across application restarts.
-
-### Database File Location
-- **Path**: `backend/data/hostelsyncdb.mv.db`
-- **Git Status**: Excluded from version control via root `.gitignore`.
-
-### H2 Web Console Access
-| Setting | Value |
-|---|---|
-| **Console URL** | [http://localhost:8080/h2-console](http://localhost:8080/h2-console) |
-| **Driver Class** | `org.h2.Driver` |
-| **JDBC URL** | `jdbc:h2:file:./data/hostelsyncdb` |
-| **User Name** | `sa` |
-| **Password** | *(leave blank)* |
-
----
-
-## 5. Future Migration to PostgreSQL
-
-When migrating to PostgreSQL in production:
-
+Example PowerShell override before starting Spring Boot:
 ```powershell
-$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/hostelsync"
-$env:SPRING_DATASOURCE_DRIVER_CLASS_NAME = "org.postgresql.Driver"
+$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/hostelsyncdb"
 $env:SPRING_DATASOURCE_USERNAME = "postgres"
-$env:SPRING_DATASOURCE_PASSWORD = "YourSecurePasswordHere"
+$env:SPRING_DATASOURCE_PASSWORD = "YourPassword"
+cd backend
+.\mvnw.cmd spring-boot:run
 ```
-The JPA annotations and table/column specifications are fully compatible with PostgreSQL.
+
+For quick H2 local testing without installing PostgreSQL, you can also override `SPRING_DATASOURCE_URL` and `SPRING_DATASOURCE_DRIVER_CLASS_NAME` to H2 (`org.h2.Driver` / `org.hibernate.dialect.H2Dialect`).

@@ -27,13 +27,10 @@ import {
   IconBuilding,
   IconGraduationCap,
   IconPhone,
-  IconUsers,
-  IconChevronRight,
   IconArrowRight,
   IconCheck,
   IconAlertTriangle,
-  IconShield,
-  IconSparkles
+  IconShield
 } from '../components/icons/PortalIcons';
 import { MEDIA_REGISTRY, getHostelImage } from '../config/media';
 import './PortalCommon.css';
@@ -297,7 +294,7 @@ export default function StudentPortal() {
           <div className="student-header-left">
             <div className="student-welcome-badge">
               <span className="live-pulse-dot"></span>
-              <span className="inst-badge-text">GOVERNMENT POLYTECHNIC SAKOLI &bull; DTE CODE: 4172</span>
+              <span className="inst-badge-text">GOVERNMENT POLYTECHNIC SAKOLI &bull; DTE CODE: 04008</span>
             </div>
             <h1 className="student-portal-title">
               {profile ? profile.fullName : user?.fullName || 'Student Resident'}

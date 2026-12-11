@@ -234,3 +234,4 @@ export function IconSparkles({ size = 18, className = '' }) {
     </svg>
   );
 }
+

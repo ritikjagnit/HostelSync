@@ -81,7 +81,7 @@ const DEFAULT_INSTITUTIONAL_NOTICES = [
 ];
 
 export default function NoticeBoardManager({ role = 'STUDENT' }) {
-  const { authFetch, user } = useAuth();
+  const { authFetch } = useAuth();
 
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);

@@ -20,7 +20,7 @@ const STATUS_FILTERS = [
   { value: 'REJECTED', label: 'Rejected', badge: 'status-rejected', icon: '❌' }
 ];
 
-export default function DigitalGatePassManager({ role = 'STUDENT', hostelId = null, isAllocated = true }) {
+export default function DigitalGatePassManager({ role = 'STUDENT', hostelId: _hostelId = null, isAllocated = true }) {
   const { authFetch } = useAuth();
 
   const [passes, setPasses] = useState([]);

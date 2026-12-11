@@ -1271,7 +1271,7 @@ export default function AdminPortal() {
               setActiveTab('gatepass');
             }}
           >
-            🎫 Gate Pass Oversight
+            <IconGatePass size={16} /> Gate Pass Oversight
           </button>
           <button
             role="tab"
@@ -1282,7 +1282,7 @@ export default function AdminPortal() {
               setActiveTab('mess');
             }}
           >
-            🍽️ Mess &amp; Ratings
+            <IconMess size={16} /> Mess &amp; Ratings
           </button>
           <button
             role="tab"
@@ -1293,7 +1293,7 @@ export default function AdminPortal() {
               setActiveTab('fees');
             }}
           >
-            💳 Fee Ledger &amp; Receipts
+            <IconFees size={16} /> Fee Ledger &amp; Receipts
           </button>
           <button
             role="tab"
@@ -1304,7 +1304,7 @@ export default function AdminPortal() {
               setActiveTab('notices');
             }}
           >
-            📢 Notice Board
+            <IconNotice size={16} /> Notice Board
           </button>
           <button
             role="tab"
@@ -1315,7 +1315,7 @@ export default function AdminPortal() {
               setActiveTab('analytics');
             }}
           >
-            📊 Analytics &amp; CSV Export
+            <IconSparkles size={16} /> Analytics &amp; CSV Export
           </button>
         </div>
 
