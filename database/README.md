@@ -8,7 +8,7 @@ HostelSync uses an ACID-compliant relational persistence layer managed by **Spri
 
 ---
 
-## 1. Complete Entity-Relationship Diagram (15 Core Tables)
+## 1. Complete Entity-Relationship Diagram (16 Core Tables)
 
 All entities reside in `com.hostelsync.backend.entity`:
 
@@ -212,6 +212,7 @@ erDiagram
 | 13 | `meal_feedbacks` | `MealFeedback` | Indexed by student, hostel, and feedback_date |
 | 14 | `hostel_notices` | `HostelNotice` | Indexed by target_audience, category, priority, is_pinned |
 | 15 | `sos_alerts` | `SosAlert` | Indexed by status, triggered_at, hostel_id |
+| 16 | `admission_cycle_configs` | `AdmissionCycleConfig` | Yearly intake overrides, DTE quota %, merit list publication state |
 
 ---
 

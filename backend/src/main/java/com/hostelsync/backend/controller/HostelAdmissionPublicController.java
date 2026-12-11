@@ -3,6 +3,7 @@ package com.hostelsync.backend.controller;
 import com.hostelsync.backend.dto.AdmissionPublicStatusDto;
 import com.hostelsync.backend.dto.HostelApplicationApplyDto;
 import com.hostelsync.backend.dto.HostelApplicationResponseDto;
+import com.hostelsync.backend.dto.PublicMeritListDto;
 import com.hostelsync.backend.service.HostelApplicationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -50,5 +51,13 @@ public class HostelAdmissionPublicController {
     @GetMapping("/track")
     public ResponseEntity<AdmissionPublicStatusDto> trackApplication(@RequestParam String query) {
         return ResponseEntity.ok(applicationService.getPublicStatus(query));
+    }
+
+    /**
+     * Publicly published official merit & selection list (without exposing private contact PII).
+     */
+    @GetMapping("/merit-list")
+    public ResponseEntity<PublicMeritListDto> getPublicMeritList() {
+        return ResponseEntity.ok(applicationService.getPublicMeritList());
     }
 }

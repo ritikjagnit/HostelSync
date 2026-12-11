@@ -210,4 +210,86 @@ class HostelAdmissionTest {
         boolean hasActiveAlloc = roomAllocationRepository.existsByStudentIdAndStatus(student.getId(), AllocationStatus.ACTIVE);
         org.junit.jupiter.api.Assertions.assertTrue(hasActiveAlloc);
     }
+
+    @Test
+    @DisplayName("Automated merit engine ranks by percentage, category quota, distance and publishes privacy-safe public list")
+    void testAutomatedMeritEngineAndPublicMeritList() throws Exception {
+        // 1. Before publishing, public merit list returns empty entries
+        mockMvc.perform(get("/api/admissions/merit-list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published", is(false)))
+                .andExpect(jsonPath("$.entries", hasSize(0)));
+
+        // 2. Reject invalid quota configuration (does not sum to 100)
+        AdmissionCycleConfigUpdateDto invalidQuota = new AdmissionCycleConfigUpdateDto(
+                "2026-27", true, 3, 2, 50, 20, 10, 10, 10, 10, "Invalid"
+        );
+        mockMvc.perform(put("/api/admin/admissions/cycle")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalidQuota)))
+                .andExpect(status().isConflict());
+
+        // 3. Configure valid cycle: 3 Boys seats (40% OPEN = 1, 19% OBC = 1, 13% SC = 0 -> ~1 etc.; let's use 50% OPEN, 25% OBC, 25% SC, 0% rest -> for 4 seats: 2 OPEN, 1 OBC, 1 SC)
+        AdmissionCycleConfigUpdateDto validCycle = new AdmissionCycleConfigUpdateDto(
+                "2026-27", true, 4, 2, 50, 25, 25, 0, 0, 0, "AY 2026-27 Official First Merit List"
+        );
+        mockMvc.perform(put("/api/admin/admissions/cycle")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validCycle)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.academicYear", is("2026-27")))
+                .andExpect(jsonPath("$.boysSeatLimit", is(4)));
+
+        // Clear pre-existing PENDING/SELECTED apps in test tx so assertions are deterministic
+        applicationRepository.findAll().stream()
+                .filter(a -> a.getStatus() == ApplicationStatus.PENDING || a.getStatus() == ApplicationStatus.SELECTED)
+                .forEach(a -> applicationRepository.delete(a));
+
+        // 4. Create 5 male candidates with distinct marks and categories
+        applicationRepository.save(new HostelApplication("HSA-M-01", "Aarav OpenTop", "aarav@ex.com", "9000000001", "ENM01", "Computer", 1, "MALE", "OPEN", 94.0, "P1", "9000000011", "Nagpur", 60.0, null));
+        applicationRepository.save(new HostelApplication("HSA-M-02", "Bhavesh OpenMid", "bhavesh@ex.com", "9000000002", "ENM02", "Computer", 1, "MALE", "OPEN", 88.0, "P2", "9000000012", "Bhandara", 40.0, null));
+        applicationRepository.save(new HostelApplication("HSA-M-03", "Chetan OpenLow", "chetan@ex.com", "9000000003", "ENM03", "Electrical", 1, "MALE", "OPEN", 85.0, "P3", "9000000013", "Gondia", 50.0, null));
+        applicationRepository.save(new HostelApplication("HSA-M-04", "Darshan Obc", "darshan@ex.com", "9000000004", "ENM04", "Mechanical", 1, "MALE", "OBC", 82.0, "P4", "9000000014", "Tumsar", 45.0, null));
+        applicationRepository.save(new HostelApplication("HSA-M-05", "Eshan Sc", "eshan@ex.com", "9000000005", "ENM05", "Civil", 1, "MALE", "SC", 79.0, "P5", "9000000015", "Lakhandur", 30.0, null));
+
+        // 5. Run automated merit engine
+        mockMvc.perform(post("/api/admin/admissions/generate-merit-list")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.boysSeatsTargeted", is(4)))
+                .andExpect(jsonPath("$.boysSelectedCount", is(4)))
+                .andExpect(jsonPath("$.waitlistedCount", is(1)));
+
+        // Verify OBC (82%) and SC (79%) got reserved quota seats while OPEN (85%) was waitlisted
+        HostelApplication darshan = applicationRepository.findByApplicationNumber("HSA-M-04").orElseThrow();
+        HostelApplication eshan = applicationRepository.findByApplicationNumber("HSA-M-05").orElseThrow();
+        HostelApplication chetan = applicationRepository.findByApplicationNumber("HSA-M-03").orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals(ApplicationStatus.SELECTED, darshan.getStatus());
+        org.junit.jupiter.api.Assertions.assertEquals("OBC QUOTA", darshan.getAllottedQuota());
+        org.junit.jupiter.api.Assertions.assertEquals(ApplicationStatus.SELECTED, eshan.getStatus());
+        org.junit.jupiter.api.Assertions.assertEquals("SC QUOTA", eshan.getAllottedQuota());
+        org.junit.jupiter.api.Assertions.assertEquals(ApplicationStatus.PENDING, chetan.getStatus());
+        org.junit.jupiter.api.Assertions.assertEquals("WAITLIST", chetan.getAllottedQuota());
+
+        // 6. Publish merit list and verify public endpoint hides PII (phone/email/homeAddress)
+        mockMvc.perform(post("/api/admin/admissions/publish-merit-list")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new MeritPublishRequestDto(true, "AY 2026-27 Official First Merit List"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meritListPublished", is(true)));
+
+        String publicJson = mockMvc.perform(get("/api/admissions/merit-list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published", is(true)))
+                .andExpect(jsonPath("$.totalSelectedBoys", is(4)))
+                .andExpect(jsonPath("$.totalWaitlisted", is(1)))
+                .andExpect(jsonPath("$.entries", hasSize(5)))
+                .andReturn().getResponse().getContentAsString();
+
+        org.junit.jupiter.api.Assertions.assertFalse(publicJson.contains("9000000001"));
+        org.junit.jupiter.api.Assertions.assertFalse(publicJson.contains("aarav@ex.com"));
+    }
 }

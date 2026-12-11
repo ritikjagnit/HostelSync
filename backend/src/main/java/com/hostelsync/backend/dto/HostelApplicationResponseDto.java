@@ -33,5 +33,8 @@ public record HostelApplicationResponseDto(
         Long studentId,
         LocalDateTime appliedAt,
         LocalDateTime reviewedAt,
-        String reviewedBy
+        String reviewedBy,
+        Integer meritRank,
+        String allottedQuota,
+        String meritRound
 ) {}

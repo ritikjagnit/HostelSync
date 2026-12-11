@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { downloadExcel, downloadCsv } from '../utils/exportUtils';
 import './AdminAdmissionsManager.css';
 
 const COURSES = [
@@ -12,10 +13,11 @@ const COURSES = [
 
 export default function AdminAdmissionsManager({
   apiPrefix = '/api/admin/admissions',
-  _role = 'ADMIN',
+  role = 'ADMIN',
   hostels = []
 }) {
   const { authFetch } = useAuth();
+  const isAdmin = role === 'ADMIN';
 
   // Data states
   const [applications, setApplications] = useState([]);
@@ -54,6 +56,24 @@ export default function AdminAdmissionsManager({
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [defaultPassword, setDefaultPassword] = useState('StudentPass123!');
 
+  // Yearly Intake Cycle & Automated Merit Engine State
+  const [cycleSummary, setCycleSummary] = useState(null);
+  const [engineBusy, setEngineBusy] = useState(false);
+  const [cycleModalOpen, setCycleModalOpen] = useState(false);
+  const [cycleForm, setCycleForm] = useState({
+    academicYear: '2026-27',
+    admissionsOpen: true,
+    boysSeatLimit: 0,
+    girlsSeatLimit: 0,
+    openQuotaPct: 40,
+    obcQuotaPct: 19,
+    scQuotaPct: 13,
+    stQuotaPct: 7,
+    vjntQuotaPct: 11,
+    ewsQuotaPct: 10,
+    meritListTitle: 'AY 2026-27 First Provisional & Final Hostel Merit List'
+  });
+
   // Clear feedback after delay
   const clearFeedback = () => {
     setFeedbackSuccess('');
@@ -69,6 +89,16 @@ export default function AdminAdmissionsManager({
       })
       .then((data) => setStats(data))
       .catch((err) => console.warn('Could not load admission stats:', err.message));
+  }, [authFetch, apiPrefix]);
+
+  // Load Cycle Summary & Live Seat Availability
+  const loadCycleSummary = useCallback(() => {
+    authFetch(`${apiPrefix}/cycle`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setCycleSummary(data);
+      })
+      .catch((err) => console.warn('Could not load intake cycle summary:', err.message));
   }, [authFetch, apiPrefix]);
 
   // Load Applications
@@ -100,6 +130,7 @@ export default function AdminAdmissionsManager({
   useEffect(() => {
     let isMounted = true;
     loadStats();
+    loadCycleSummary();
 
     const params = new URLSearchParams();
     if (filterStatus && filterStatus !== 'ALL') params.append('status', filterStatus);
@@ -125,7 +156,7 @@ export default function AdminAdmissionsManager({
     return () => {
       isMounted = false;
     };
-  }, [authFetch, apiPrefix, filterStatus, filterGender, filterCourse, searchQuery, loadStats]);
+  }, [authFetch, apiPrefix, filterStatus, filterGender, filterCourse, searchQuery, loadStats, loadCycleSummary]);
 
   // Fetch Available Rooms for Admission Modal
   const loadAvailableRooms = useCallback((hostelId) => {
@@ -250,6 +281,184 @@ export default function AdminAdmissionsManager({
     }
   };
 
+  // Open Cycle Config Modal
+  const openCycleModal = () => {
+    clearFeedback();
+    if (cycleSummary) {
+      setCycleForm({
+        academicYear: cycleSummary.academicYear || '2026-27',
+        admissionsOpen: Boolean(cycleSummary.admissionsOpen),
+        boysSeatLimit: cycleSummary.boysSeatLimit ?? 0,
+        girlsSeatLimit: cycleSummary.girlsSeatLimit ?? 0,
+        openQuotaPct: cycleSummary.openQuotaPct ?? 40,
+        obcQuotaPct: cycleSummary.obcQuotaPct ?? 19,
+        scQuotaPct: cycleSummary.scQuotaPct ?? 13,
+        stQuotaPct: cycleSummary.stQuotaPct ?? 7,
+        vjntQuotaPct: cycleSummary.vjntQuotaPct ?? 11,
+        ewsQuotaPct: cycleSummary.ewsQuotaPct ?? 10,
+        meritListTitle: cycleSummary.meritListTitle || 'AY 2026-27 First Provisional & Final Hostel Merit List'
+      });
+    }
+    setCycleModalOpen(true);
+  };
+
+  const quotaSum =
+    Number(cycleForm.openQuotaPct || 0) +
+    Number(cycleForm.obcQuotaPct || 0) +
+    Number(cycleForm.scQuotaPct || 0) +
+    Number(cycleForm.stQuotaPct || 0) +
+    Number(cycleForm.vjntQuotaPct || 0) +
+    Number(cycleForm.ewsQuotaPct || 0);
+
+  // Save Cycle Config
+  const handleSaveCycleConfig = async (e) => {
+    e.preventDefault();
+    if (quotaSum !== 100) {
+      setFeedbackError(`Reservation percentages must equal exactly 100% (currently ${quotaSum}%).`);
+      return;
+    }
+
+    setEngineBusy(true);
+    clearFeedback();
+    try {
+      const res = await authFetch('/api/admin/admissions/cycle', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          academicYear: cycleForm.academicYear.trim(),
+          admissionsOpen: Boolean(cycleForm.admissionsOpen),
+          boysSeatLimit: Number(cycleForm.boysSeatLimit || 0),
+          girlsSeatLimit: Number(cycleForm.girlsSeatLimit || 0),
+          openQuotaPct: Number(cycleForm.openQuotaPct || 0),
+          obcQuotaPct: Number(cycleForm.obcQuotaPct || 0),
+          scQuotaPct: Number(cycleForm.scQuotaPct || 0),
+          stQuotaPct: Number(cycleForm.stQuotaPct || 0),
+          vjntQuotaPct: Number(cycleForm.vjntQuotaPct || 0),
+          ewsQuotaPct: Number(cycleForm.ewsQuotaPct || 0),
+          meritListTitle: cycleForm.meritListTitle.trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to update intake configuration');
+      setCycleSummary(data);
+      setCycleModalOpen(false);
+      setFeedbackSuccess('Admission intake limits & DTE reservation rules updated successfully.');
+    } catch (err) {
+      setFeedbackError(err.message);
+    } finally {
+      setEngineBusy(false);
+    }
+  };
+
+  // Run Automated Merit & Category Engine
+  const handleGenerateMeritList = async () => {
+    setEngineBusy(true);
+    clearFeedback();
+    try {
+      const res = await authFetch(`${apiPrefix}/generate-merit-list`, {
+        method: 'POST'
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to auto-generate merit list');
+      setFeedbackSuccess(data.summaryMessage || 'Automated merit list generated successfully!');
+      loadStats();
+      loadCycleSummary();
+      loadApplications();
+    } catch (err) {
+      setFeedbackError(err.message);
+    } finally {
+      setEngineBusy(false);
+    }
+  };
+
+  // Publish / Unpublish Final Merit List to Public Portal
+  const handleTogglePublishMerit = async (publishState) => {
+    setEngineBusy(true);
+    clearFeedback();
+    try {
+      const res = await authFetch('/api/admin/admissions/publish-merit-list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          published: publishState,
+          meritListTitle: cycleSummary?.meritListTitle || undefined
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to update merit publication state');
+      setCycleSummary(data);
+      setFeedbackSuccess(
+        publishState
+          ? 'Final Merit List PUBLISHED! Students can now open the HostelSync landing portal and check their name & rank.'
+          : 'Merit List moved back to Draft mode (hidden from public landing page).'
+      );
+    } catch (err) {
+      setFeedbackError(err.message);
+    } finally {
+      setEngineBusy(false);
+    }
+  };
+
+  const buildSpreadsheetExport = () => {
+    const headers = [
+      'Rank',
+      'Application No',
+      'Enrollment No',
+      'Full Name',
+      'Email',
+      'Phone',
+      'Course',
+      'Semester',
+      'Gender / Block',
+      'Category',
+      'Merit %',
+      'Distance (km)',
+      'Allotted Quota',
+      'Status',
+      'Allotted Room'
+    ];
+    const rows = applications.map((a) => [
+      a.meritRank != null ? `#${a.meritRank}` : '-',
+      a.applicationNumber,
+      a.enrollmentNumber,
+      a.fullName,
+      a.email,
+      a.phone,
+      a.course,
+      a.semester,
+      a.gender === 'MALE' ? 'Sahyadri (Boys)' : 'Jijau (Girls)',
+      a.category,
+      a.meritPercentage,
+      a.distanceFromCollege,
+      a.allottedQuota || '-',
+      a.status,
+      a.allocatedRoomNumber ? `${a.allocatedHostelName || ''} Rm ${a.allocatedRoomNumber}` : '-'
+    ]);
+    return { headers, rows };
+  };
+
+  const handleExportApplicantsExcel = () => {
+    const { headers, rows } = buildSpreadsheetExport();
+    downloadExcel(
+      `GPSakoli_Hostel_Admissions_${cycleSummary?.academicYear || '2026-27'}`,
+      `Hostel Admission Merit & Applicant Ledger (${cycleSummary?.academicYear || '2026-27'})`,
+      'Merit & Reservation Scrutiny',
+      headers,
+      rows,
+      [
+        { label: 'Total Applicants', value: applications.length },
+        { label: 'Boys Vacant Beds', value: cycleSummary?.boysVacantBeds ?? '-' },
+        { label: 'Girls Vacant Beds', value: cycleSummary?.girlsVacantBeds ?? '-' },
+        { label: 'List Status', value: cycleSummary?.meritListPublished ? 'PUBLISHED' : 'DRAFT' }
+      ]
+    );
+  };
+
+  const handleExportApplicantsCsv = () => {
+    const { headers, rows } = buildSpreadsheetExport();
+    downloadCsv(`GPSakoli_Hostel_Admissions_${cycleSummary?.academicYear || '2026-27'}`, headers, rows);
+  };
+
   return (
     <div className="adm-manager-root">
       {/* Feedback Alerts */}
@@ -324,6 +533,101 @@ export default function AdminAdmissionsManager({
           <div className="adm-mgr-stat-val">{stats.rejectedCount}</div>
           <div className="adm-mgr-stat-lbl">Not Selected</div>
           <div className="adm-mgr-stat-sub">Criteria / Distance</div>
+        </div>
+      </div>
+
+      {/* Automated Merit & Live Seat Availability Control Panel */}
+      <div className="adm-engine-card">
+        <div className="adm-engine-top">
+          <div>
+            <div className="adm-engine-badge">
+              <span>AUTOMATED MERIT &amp; RESERVATION ENGINE &bull; AY {cycleSummary?.academicYear || '2026-27'}</span>
+            </div>
+            <h3 className="adm-engine-title">
+              {cycleSummary?.meritListTitle || 'Yearly Hostel Seat Intake & Merit Allotment'}
+            </h3>
+            <p className="adm-engine-sub">
+              Quotas: OPEN {cycleSummary?.openQuotaPct ?? 40}% &bull; OBC {cycleSummary?.obcQuotaPct ?? 19}% &bull; SC {cycleSummary?.scQuotaPct ?? 13}% &bull; ST {cycleSummary?.stQuotaPct ?? 7}% &bull; VJNT/NT {cycleSummary?.vjntQuotaPct ?? 11}% &bull; EWS {cycleSummary?.ewsQuotaPct ?? 10}%
+            </p>
+          </div>
+          <span className={`adm-pub-pill ${cycleSummary?.meritListPublished ? 'published' : 'draft'}`}>
+            {cycleSummary?.meritListPublished ? 'PUBLISHED TO PORTAL' : 'DRAFT (NOT PUBLIC)'}
+          </span>
+        </div>
+
+        <div className="adm-engine-metrics">
+          <div className="adm-engine-box">
+            <span className="box-lbl">Sahyadri Boys Hostel</span>
+            <span className="box-val">{cycleSummary?.boysVacantBeds ?? 0} Beds Vacant</span>
+            <span className="box-sub">
+              {cycleSummary?.boysApplicantsCount ?? 0} Boys Applied &bull; Total Capacity {cycleSummary?.boysTotalBeds ?? 0}
+              {cycleSummary?.boysSeatLimit > 0 ? ` (Intake Limit: ${cycleSummary.boysSeatLimit})` : ''}
+            </span>
+          </div>
+
+          <div className="adm-engine-box">
+            <span className="box-lbl">Jijau Girls Hostel</span>
+            <span className="box-val">{cycleSummary?.girlsVacantBeds ?? 0} Beds Vacant</span>
+            <span className="box-sub">
+              {cycleSummary?.girlsApplicantsCount ?? 0} Girls Applied &bull; Total Capacity {cycleSummary?.girlsTotalBeds ?? 0}
+              {cycleSummary?.girlsSeatLimit > 0 ? ` (Intake Limit: ${cycleSummary.girlsSeatLimit})` : ''}
+            </span>
+          </div>
+
+          <div className="adm-engine-box">
+            <span className="box-lbl">Intake &amp; Portal Status</span>
+            <span className="box-val">{cycleSummary?.admissionsOpen !== false ? 'Forms Open' : 'Forms Closed'}</span>
+            <span className="box-sub">
+              Sorted automatically by Merit % &rarr; Category &rarr; Distance
+            </span>
+          </div>
+        </div>
+
+        <div className="adm-engine-actions">
+          {isAdmin && (
+            <button
+              type="button"
+              className="adm-eng-btn config"
+              onClick={openCycleModal}
+              disabled={engineBusy}
+            >
+              Configure Intake &amp; Quotas
+            </button>
+          )}
+          <button
+            type="button"
+            className="adm-eng-btn merit"
+            onClick={handleGenerateMeritList}
+            disabled={engineBusy || applications.length === 0}
+          >
+            {engineBusy ? 'Processing...' : 'Auto-Generate Merit List'}
+          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className={`adm-eng-btn ${cycleSummary?.meritListPublished ? 'unpublish' : 'publish'}`}
+              onClick={() => handleTogglePublishMerit(!cycleSummary?.meritListPublished)}
+              disabled={engineBusy}
+            >
+              {cycleSummary?.meritListPublished ? 'Unpublish List' : 'Publish Final List to Portal'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="adm-eng-btn excel"
+            onClick={handleExportApplicantsExcel}
+            disabled={applications.length === 0}
+          >
+            Export Excel (.xls)
+          </button>
+          <button
+            type="button"
+            className="adm-eng-btn csv"
+            onClick={handleExportApplicantsCsv}
+            disabled={applications.length === 0}
+          >
+            Export CSV
+          </button>
         </div>
       </div>
 
@@ -425,7 +729,7 @@ export default function AdminAdmissionsManager({
                   <th>Student Details</th>
                   <th>Course &amp; Sem</th>
                   <th>Block</th>
-                  <th>Merit %</th>
+                  <th>Merit &amp; Quota</th>
                   <th>Home &amp; Distance</th>
                   <th>Status</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
@@ -452,12 +756,24 @@ export default function AdminAdmissionsManager({
                     </td>
                     <td>
                       <span className={`adm-block-pill ${app.gender === 'MALE' ? 'boys' : 'girls'}`}>
-                        {app.gender === 'MALE' ? '👨 Sahyadri (Boys)' : '👩 Jijau (Girls)'}
+                        {app.gender === 'MALE' ? 'Sahyadri (Boys)' : 'Jijau (Girls)'}
                       </span>
                     </td>
                     <td>
-                      <div className="adm-merit-val">{app.meritPercentage}%</div>
+                      <div className="adm-merit-val">
+                        {app.meritRank != null && (
+                          <span className="adm-rank-chip">#{app.meritRank}</span>
+                        )}
+                        {app.meritPercentage}%
+                      </div>
                       <span className="adm-cat-tag">{app.category}</span>
+                      {app.allottedQuota && (
+                        <div style={{ marginTop: '0.25rem' }}>
+                          <span className={`adm-quota-chip ${app.allottedQuota === 'WAITLIST' ? 'waitlist' : ''}`}>
+                            {app.allottedQuota}
+                          </span>
+                        </div>
+                      )}
                     </td>
                     <td>
                       <div className="adm-dist-val">{app.distanceFromCollege} km</div>
@@ -829,6 +1145,120 @@ export default function AdminAdmissionsManager({
                   ) : (
                     '&#10003; Confirm Admission & Allot Room'
                   )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* MODAL 4: INTAKE & CATEGORY QUOTA CONFIGURATION */}
+      {cycleModalOpen && (
+        <div className="adm-modal-backdrop" onClick={() => setCycleModalOpen(false)}>
+          <div className="adm-modal-card" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
+            <div className="adm-modal-header">
+              <div className="adm-header-badge">
+                <span className="adm-flag-strip"></span>
+                <span>ANNUAL INTAKE &amp; DTE RESERVATION RULES</span>
+              </div>
+              <button className="adm-close-btn" onClick={() => setCycleModalOpen(false)}>&times;</button>
+              <h2 className="adm-title">Configure Yearly Hostel Intake</h2>
+              <p className="adm-subtitle">
+                Set academic session, seat intake limits (0 = auto-sync with vacant rooms), and caste/category priority percentages.
+              </p>
+            </div>
+            <form onSubmit={handleSaveCycleConfig} className="adm-modal-body">
+              <div className="adm-form-row">
+                <div className="adm-form-group">
+                  <label htmlFor="cfg-year">Academic Year *</label>
+                  <input
+                    id="cfg-year"
+                    type="text"
+                    required
+                    value={cycleForm.academicYear}
+                    onChange={(e) => setCycleForm((p) => ({ ...p, academicYear: e.target.value }))}
+                  />
+                </div>
+                <div className="adm-form-group" style={{ justifyContent: 'center' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginTop: '1.25rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={cycleForm.admissionsOpen}
+                      onChange={(e) => setCycleForm((p) => ({ ...p, admissionsOpen: e.target.checked }))}
+                    />
+                    <span>Accept Online Applications (Forms Open)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="adm-form-group" style={{ marginTop: '0.75rem' }}>
+                <label htmlFor="cfg-title">Merit List Public Heading</label>
+                <input
+                  id="cfg-title"
+                  type="text"
+                  value={cycleForm.meritListTitle}
+                  onChange={(e) => setCycleForm((p) => ({ ...p, meritListTitle: e.target.value }))}
+                />
+              </div>
+
+              <div className="adm-form-row" style={{ marginTop: '0.75rem' }}>
+                <div className="adm-form-group">
+                  <label htmlFor="cfg-boys">Boys Seat Override (0 = Auto: {cycleSummary?.boysVacantBeds ?? 0} vacant)</label>
+                  <input
+                    id="cfg-boys"
+                    type="number"
+                    min="0"
+                    value={cycleForm.boysSeatLimit}
+                    onChange={(e) => setCycleForm((p) => ({ ...p, boysSeatLimit: e.target.value }))}
+                  />
+                </div>
+                <div className="adm-form-group">
+                  <label htmlFor="cfg-girls">Girls Seat Override (0 = Auto: {cycleSummary?.girlsVacantBeds ?? 0} vacant)</label>
+                  <input
+                    id="cfg-girls"
+                    type="number"
+                    min="0"
+                    value={cycleForm.girlsSeatLimit}
+                    onChange={(e) => setCycleForm((p) => ({ ...p, girlsSeatLimit: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div style={{ marginTop: '1rem' }}>
+                <label style={{ fontSize: '0.82rem', fontWeight: 700, color: '#334155' }}>
+                  Maharashtra DTE Reservation Percentages (Must Total 100%)
+                </label>
+                <div className="adm-quota-grid">
+                  {[
+                    { key: 'openQuotaPct', label: 'OPEN Merit %' },
+                    { key: 'obcQuotaPct', label: 'OBC / SEBC %' },
+                    { key: 'scQuotaPct', label: 'SC %' },
+                    { key: 'stQuotaPct', label: 'ST %' },
+                    { key: 'vjntQuotaPct', label: 'VJNT / NT / SBC %' },
+                    { key: 'ewsQuotaPct', label: 'EWS %' }
+                  ].map((q) => (
+                    <div key={q.key} className="adm-form-group">
+                      <label>{q.label}</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={cycleForm[q.key]}
+                        onChange={(e) => setCycleForm((p) => ({ ...p, [q.key]: e.target.value }))}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className={`adm-quota-sum ${quotaSum === 100 ? 'valid' : 'invalid'}`}>
+                  Total Reservation Allocation: {quotaSum}% {quotaSum === 100 ? '(Valid)' : '(Must equal 100%)'}
+                </div>
+              </div>
+
+              <div className="adm-form-footer">
+                <button type="button" className="adm-btn adm-btn-secondary" onClick={() => setCycleModalOpen(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="adm-btn adm-btn-primary" disabled={engineBusy || quotaSum !== 100}>
+                  {engineBusy ? 'Saving...' : 'Save Intake Settings'}
                 </button>
               </div>
             </form>

@@ -75,4 +75,39 @@ public class AdminAdmissionController {
     public ResponseEntity<AdmissionStatsDto> getAdmissionStats() {
         return ResponseEntity.ok(applicationService.getAdmissionStats());
     }
+
+    /**
+     * Retrieves annual admission cycle configuration, quota rules, and live hostel bed availability.
+     */
+    @GetMapping("/cycle")
+    public ResponseEntity<AdmissionCycleSummaryDto> getCycleSummary() {
+        return ResponseEntity.ok(applicationService.getAdmissionCycleSummary());
+    }
+
+    /**
+     * Updates annual admission intake limits, open/closed flag, and reservation quotas.
+     */
+    @PutMapping("/cycle")
+    public ResponseEntity<AdmissionCycleSummaryDto> updateCycleConfig(
+            @Valid @RequestBody AdmissionCycleConfigUpdateDto dto) {
+        return ResponseEntity.ok(applicationService.updateCycleConfig(dto));
+    }
+
+    /**
+     * Runs automated merit & caste reservation ranking across available Boys & Girls beds.
+     */
+    @PostMapping("/generate-merit-list")
+    public ResponseEntity<MeritListGenerateResultDto> generateMeritList(Authentication authentication) {
+        return ResponseEntity.ok(applicationService.generateMeritList(authentication.getName()));
+    }
+
+    /**
+     * Publishes or unpublishes the reviewed final merit list to the public landing portal.
+     */
+    @PostMapping("/publish-merit-list")
+    public ResponseEntity<AdmissionCycleSummaryDto> publishMeritList(
+            @RequestBody MeritPublishRequestDto dto,
+            Authentication authentication) {
+        return ResponseEntity.ok(applicationService.publishMeritList(dto, authentication.getName()));
+    }
 }

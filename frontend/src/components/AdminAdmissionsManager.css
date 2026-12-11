@@ -422,3 +422,225 @@
   font-size: 2.5rem;
   margin-bottom: 0.75rem;
 }
+
+
+/* ===================================================================
+   Merit Engine, Live Seat Intake & Excel Export Controls
+   =================================================================== */
+.adm-engine-card {
+  background: linear-gradient(135deg, #0b192c 0%, #172554 100%);
+  color: #ffffff;
+  border-radius: var(--radius-lg);
+  padding: 1.5rem 1.75rem;
+  box-shadow: 0 12px 28px -8px rgba(11, 25, 44, 0.3);
+  border: 1px solid rgba(147, 197, 253, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.adm-engine-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.adm-engine-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 0.2rem 0.7rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #93c5fd;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.45rem;
+}
+
+.adm-engine-title {
+  margin: 0;
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.adm-engine-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.84rem;
+  color: #cbd5e1;
+}
+
+.adm-pub-pill {
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.adm-pub-pill.published {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.5);
+}
+.adm-pub-pill.draft {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.adm-engine-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.adm-engine-box {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.85rem;
+  padding: 0.95rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.adm-engine-box .box-lbl {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #93c5fd;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.adm-engine-box .box-val {
+  font-size: 1.35rem;
+  font-weight: 850;
+  color: #ffffff;
+}
+
+.adm-engine-box .box-sub {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+
+.adm-engine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.adm-eng-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 750;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.adm-eng-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.adm-eng-btn.merit {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: rgba(147, 197, 253, 0.4);
+}
+.adm-eng-btn.merit:hover:not(:disabled) {
+  background: #3b82f6;
+}
+
+.adm-eng-btn.publish {
+  background: #10b981;
+  color: #ffffff;
+}
+.adm-eng-btn.publish:hover:not(:disabled) {
+  background: #059669;
+}
+
+.adm-eng-btn.unpublish {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.adm-eng-btn.config {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.adm-eng-btn.config:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.adm-eng-btn.excel {
+  background: #ecfdf5;
+  color: #065f46;
+  border-color: #a7f3d0;
+}
+.adm-eng-btn.excel:hover:not(:disabled) {
+  background: #d1fae5;
+}
+
+.adm-eng-btn.csv {
+  background: #f8fafc;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+.adm-rank-chip {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+  background: #dbeafe;
+  color: #1e40af;
+  margin-right: 0.35rem;
+}
+
+.adm-quota-chip {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.adm-quota-chip.waitlist {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.adm-quota-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.adm-quota-sum {
+  margin-top: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.adm-quota-sum.valid { background: #ecfdf5; color: #065f46; }
+.adm-quota-sum.invalid { background: #fef2f2; color: #991b1b; }

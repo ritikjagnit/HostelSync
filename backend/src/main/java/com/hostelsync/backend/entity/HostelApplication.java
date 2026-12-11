@@ -114,6 +114,15 @@ public class HostelApplication {
     @Column(name = "reviewed_by", length = 100)
     private String reviewedBy;
 
+    @Column(name = "merit_rank")
+    private Integer meritRank;
+
+    @Column(name = "allotted_quota", length = 40)
+    private String allottedQuota;
+
+    @Column(name = "merit_round", length = 60)
+    private String meritRound;
+
     public HostelApplication() {
     }
 
@@ -343,6 +352,30 @@ public class HostelApplication {
 
     public void setReviewedBy(String reviewedBy) {
         this.reviewedBy = reviewedBy;
+    }
+
+    public Integer getMeritRank() {
+        return meritRank;
+    }
+
+    public void setMeritRank(Integer meritRank) {
+        this.meritRank = meritRank;
+    }
+
+    public String getAllottedQuota() {
+        return allottedQuota;
+    }
+
+    public void setAllottedQuota(String allottedQuota) {
+        this.allottedQuota = allottedQuota;
+    }
+
+    public String getMeritRound() {
+        return meritRound;
+    }
+
+    public void setMeritRound(String meritRound) {
+        this.meritRound = meritRound;
     }
 
     @Override

@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import ImageWithFallback from './ImageWithFallback';
 import { MEDIA_REGISTRY } from '../config/media';
+import { getApiUrl } from '../config/api';
 import HealthChecker from './HealthChecker';
 import ArchitectureCard from './ArchitectureCard';
 import HostelRegistrationModal from './HostelRegistrationModal';
 import AdmissionStatusModal from './AdmissionStatusModal';
+import PublicMeritListModal from './PublicMeritListModal';
 import {
   IconBuilding,
   IconGraduationCap,
@@ -19,7 +21,24 @@ export default function HostelLandingPage() {
   const [activeTab, setActiveTab] = useState('all');
   const [isRegModalOpen, setIsRegModalOpen] = useState(false);
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
+  const [isMeritModalOpen, setIsMeritModalOpen] = useState(false);
+  const [meritBanner, setMeritBanner] = useState(null);
   const [trackQuery, setTrackQuery] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch(getApiUrl('/api/admissions/merit-list'))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json) setMeritBanner(json);
+      })
+      .catch(() => {
+        // Ignore silently if backend offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const facilities = [
     {
@@ -148,6 +167,19 @@ export default function HostelLandingPage() {
                 onClick={() => setIsRegModalOpen(true)}
               >
                 Online Hostel Admission (2026-27) &rarr;
+              </button>
+              <button
+                type="button"
+                id="hero-btn-merit"
+                className="btn btn-secondary gov-btn-sec"
+                onClick={() => setIsMeritModalOpen(true)}
+              >
+                {meritBanner?.published ? 'Published Merit List' : 'Merit List'}
+                {meritBanner?.published && (
+                  <span style={{ marginLeft: '0.45rem', background: '#10b981', color: '#fff', fontSize: '0.68rem', padding: '0.1rem 0.45rem', borderRadius: '9999px', fontWeight: 800 }}>
+                    LIVE
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -316,6 +348,13 @@ export default function HostelLandingPage() {
                 onClick={() => setIsRegModalOpen(true)}
               >
                 Apply for Hostel Admission &rarr;
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary gov-btn-sec"
+                onClick={() => setIsMeritModalOpen(true)}
+              >
+                View Official Merit List
               </button>
               <button
                 type="button"
@@ -543,6 +582,15 @@ export default function HostelLandingPage() {
         isOpen={isStatusModalOpen}
         onClose={() => setIsStatusModalOpen(false)}
         initialQuery={trackQuery}
+      />
+
+      <PublicMeritListModal
+        isOpen={isMeritModalOpen}
+        onClose={() => setIsMeritModalOpen(false)}
+        onTrackStatusClick={(appNum) => {
+          setTrackQuery(appNum);
+          setIsStatusModalOpen(true);
+        }}
       />
     </div>
   );

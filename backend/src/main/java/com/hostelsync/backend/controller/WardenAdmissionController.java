@@ -75,4 +75,20 @@ public class WardenAdmissionController {
     public ResponseEntity<AdmissionStatsDto> getAdmissionStats() {
         return ResponseEntity.ok(applicationService.getAdmissionStats());
     }
+
+    /**
+     * Retrieves live bed inventory and admission cycle configuration.
+     */
+    @GetMapping("/cycle")
+    public ResponseEntity<AdmissionCycleSummaryDto> getCycleSummary() {
+        return ResponseEntity.ok(applicationService.getAdmissionCycleSummary());
+    }
+
+    /**
+     * Runs automated merit & reservation shortlisting for warden review.
+     */
+    @PostMapping("/generate-merit-list")
+    public ResponseEntity<MeritListGenerateResultDto> generateMeritList(Authentication authentication) {
+        return ResponseEntity.ok(applicationService.generateMeritList(authentication.getName()));
+    }
 }

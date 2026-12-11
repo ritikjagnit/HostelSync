@@ -13,18 +13,24 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-import java.util.Random;
+import java.util.*;
 
 /**
- * Service managing student hostel registration, merit evaluation, selection, and admission allocation.
+ * Service managing student hostel registration, automated merit & category evaluation,
+ * publication of merit lists, selection, and admission room allocation.
  */
 @Service
 @Transactional
 public class HostelApplicationService {
 
+    private static final Comparator<HostelApplication> MERIT_COMPARATOR = Comparator
+            .comparing(HostelApplication::getMeritPercentage, Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(HostelApplication::getDistanceFromCollege, Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(HostelApplication::getAppliedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+
     private final HostelApplicationRepository applicationRepository;
+    private final AdmissionCycleConfigRepository cycleConfigRepository;
+    private final HostelRepository hostelRepository;
     private final StudentRepository studentRepository;
     private final UserRepository userRepository;
     private final RoomRepository roomRepository;
@@ -33,12 +39,16 @@ public class HostelApplicationService {
 
     public HostelApplicationService(
             HostelApplicationRepository applicationRepository,
+            AdmissionCycleConfigRepository cycleConfigRepository,
+            HostelRepository hostelRepository,
             StudentRepository studentRepository,
             UserRepository userRepository,
             RoomRepository roomRepository,
             RoomAllocationRepository roomAllocationRepository,
             PasswordEncoder passwordEncoder) {
         this.applicationRepository = applicationRepository;
+        this.cycleConfigRepository = cycleConfigRepository;
+        this.hostelRepository = hostelRepository;
         this.studentRepository = studentRepository;
         this.userRepository = userRepository;
         this.roomRepository = roomRepository;
@@ -50,10 +60,14 @@ public class HostelApplicationService {
      * Public registration: prospective student submits an application for hostel admission.
      */
     public HostelApplicationResponseDto apply(HostelApplicationApplyDto dto) {
+        AdmissionCycleConfig config = getOrCreateCycleConfig();
+        if (!config.isAdmissionsOpen()) {
+            throw new InvalidOperationException("Online hostel admissions for AY " + config.getAcademicYear() + " are currently closed by the Hostel Administration.");
+        }
+
         String enrollment = dto.enrollmentNumber().trim().toUpperCase();
         String email = dto.email().trim().toLowerCase();
 
-        // Prevent duplicate applications in PENDING, SELECTED, or ADMITTED status
         List<ApplicationStatus> activeStatuses = List.of(ApplicationStatus.PENDING, ApplicationStatus.SELECTED, ApplicationStatus.ADMITTED);
         if (applicationRepository.existsByEnrollmentNumberAndStatusIn(enrollment, activeStatuses)) {
             throw new DuplicateResourceException("An active hostel application already exists for enrollment number: " + enrollment);
@@ -63,9 +77,7 @@ public class HostelApplicationService {
             throw new DuplicateResourceException("An active hostel application already exists for email: " + email);
         }
 
-        // Generate a clean official application reference number: HSA-2026-XXXX
         String appNumber = generateUniqueApplicationNumber();
-
         String normalizedGender = dto.gender().trim().toUpperCase();
 
         HostelApplication application = new HostelApplication(
@@ -91,7 +103,7 @@ public class HostelApplicationService {
     }
 
     /**
-     * Public application status tracking by application number or enrollment number.
+     * Public application status tracking by application number, enrollment number, or email.
      */
     @Transactional(readOnly = true)
     public AdmissionPublicStatusDto getPublicStatus(String query) {
@@ -119,7 +131,10 @@ public class HostelApplicationService {
                 application.getAllocatedHostel() != null ? application.getAllocatedHostel().getName() : null,
                 application.getAllocatedRoom() != null ? application.getAllocatedRoom().getRoomNumber() : null,
                 application.getAppliedAt(),
-                application.getReviewedAt()
+                application.getReviewedAt(),
+                application.getMeritRank(),
+                application.getAllottedQuota(),
+                application.getMeritRound()
         );
     }
 
@@ -162,8 +177,12 @@ public class HostelApplicationService {
         app.setStatus(dto.status());
         if (dto.status() == ApplicationStatus.REJECTED) {
             app.setRejectionReason(StringUtils.hasText(dto.rejectionReason()) ? dto.rejectionReason().trim() : "Not selected on merit criteria");
+            app.setAllottedQuota("NOT SELECTED");
         } else {
             app.setRejectionReason(null);
+            if (dto.status() == ApplicationStatus.SELECTED && !StringUtils.hasText(app.getAllottedQuota())) {
+                app.setAllottedQuota("MANUAL SELECTION");
+            }
         }
 
         if (StringUtils.hasText(dto.remarks())) {
@@ -191,7 +210,6 @@ public class HostelApplicationService {
                     (app.getAllocatedRoom() != null ? app.getAllocatedRoom().getRoomNumber() : ""));
         }
 
-        // 1. Lock and validate room
         Room room = roomRepository.findByIdWithLock(dto.roomId())
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found with id: " + dto.roomId()));
 
@@ -200,7 +218,6 @@ public class HostelApplicationService {
             throw new InvalidOperationException("Cannot admit student: Hostel '" + hostel.getName() + "' is inactive");
         }
 
-        // 2. Validate gender compatibility
         if (hostel.getHostelType() == HostelType.BOYS && !"MALE".equalsIgnoreCase(app.getGender())) {
             throw new InvalidOperationException("Cannot assign room in Boys Hostel (" + hostel.getName() + ") to a female applicant");
         }
@@ -208,7 +225,6 @@ public class HostelApplicationService {
             throw new InvalidOperationException("Cannot assign room in Girls Hostel (" + hostel.getName() + ") to a male applicant");
         }
 
-        // 3. Verify room has capacity
         long currentOccupancy = roomAllocationRepository.countByRoomIdAndStatus(room.getId(), AllocationStatus.ACTIVE);
         if (currentOccupancy >= room.getCapacity()) {
             throw new InvalidOperationException("Room " + room.getRoomNumber() +
@@ -216,13 +232,11 @@ public class HostelApplicationService {
                     room.getCapacity() + " beds allocated)");
         }
 
-        // 4. Find or create Student record
         String enrollment = app.getEnrollmentNumber().trim().toUpperCase();
         String email = app.getEmail().trim().toLowerCase();
 
         Student student = studentRepository.findByEnrollmentNumber(enrollment)
                 .orElseGet(() -> {
-                    // Check if User account with this email exists
                     User user = userRepository.findByEmail(email).orElseGet(() -> {
                         String rawPassword = StringUtils.hasText(dto.defaultPassword())
                                 ? dto.defaultPassword().trim()
@@ -237,7 +251,6 @@ public class HostelApplicationService {
                         return userRepository.save(newUser);
                     });
 
-                    // Ensure user is active
                     if (!user.isActive()) {
                         user.setActive(true);
                         userRepository.save(user);
@@ -253,13 +266,11 @@ public class HostelApplicationService {
                     return studentRepository.save(newStudent);
                 });
 
-        // 5. Ensure student does not already have an active room allocation
         if (roomAllocationRepository.existsByStudentIdAndStatus(student.getId(), AllocationStatus.ACTIVE)) {
             throw new InvalidOperationException("Student " + student.getEnrollmentNumber() +
                     " already has an active room allocation");
         }
 
-        // 6. Create Room Allocation
         LocalDate allocDate = (dto.allocationDate() != null) ? dto.allocationDate() : LocalDate.now();
         RoomAllocation allocation = new RoomAllocation(
                 student,
@@ -270,7 +281,6 @@ public class HostelApplicationService {
         );
         roomAllocationRepository.save(allocation);
 
-        // 7. Update Application
         app.setStatus(ApplicationStatus.ADMITTED);
         app.setAllocatedHostel(hostel);
         app.setAllocatedRoom(room);
@@ -294,6 +304,403 @@ public class HostelApplicationService {
         long rejected = applicationRepository.countByStatus(ApplicationStatus.REJECTED);
         return new AdmissionStatsDto(total, pending, selected, admitted, rejected);
     }
+
+    /**
+     * Returns live hostel seat inventory + current admission cycle configuration.
+     */
+    public AdmissionCycleSummaryDto getAdmissionCycleSummary() {
+        AdmissionCycleConfig config = getOrCreateCycleConfig();
+        BedInventory inventory = computeLiveBedInventory();
+        List<HostelApplication> allApps = applicationRepository.findAll();
+
+        long boysApps = allApps.stream().filter(a -> "MALE".equalsIgnoreCase(a.getGender())).count();
+        long girlsApps = allApps.stream().filter(a -> "FEMALE".equalsIgnoreCase(a.getGender())).count();
+
+        Map<String, Long> categoryBreakdown = new LinkedHashMap<>();
+        for (HostelApplication app : allApps) {
+            String cat = normalizeCategoryBucket(app.getCategory());
+            categoryBreakdown.merge(cat, 1L, Long::sum);
+        }
+
+        return new AdmissionCycleSummaryDto(
+                config.getAcademicYear(),
+                config.isAdmissionsOpen(),
+                config.getBoysSeatLimit(),
+                config.getGirlsSeatLimit(),
+                config.getOpenQuotaPct(),
+                config.getObcQuotaPct(),
+                config.getScQuotaPct(),
+                config.getStQuotaPct(),
+                config.getVjntQuotaPct(),
+                config.getEwsQuotaPct(),
+                config.isMeritListPublished(),
+                config.getMeritListTitle(),
+                config.getPublishedAt(),
+                config.getPublishedBy(),
+                inventory.boysTotalBeds(),
+                inventory.boysOccupiedBeds(),
+                inventory.boysVacantBeds(),
+                inventory.girlsTotalBeds(),
+                inventory.girlsOccupiedBeds(),
+                inventory.girlsVacantBeds(),
+                boysApps,
+                girlsApps,
+                categoryBreakdown
+        );
+    }
+
+    /**
+     * Admin updates yearly intake settings and DTE category reservation percentages.
+     */
+    public AdmissionCycleSummaryDto updateCycleConfig(AdmissionCycleConfigUpdateDto dto) {
+        int sum = dto.openQuotaPct() + dto.obcQuotaPct() + dto.scQuotaPct()
+                + dto.stQuotaPct() + dto.vjntQuotaPct() + dto.ewsQuotaPct();
+        if (sum != 100) {
+            throw new InvalidOperationException("Category quota percentages must add up to exactly 100% (currently " + sum + "%).");
+        }
+
+        AdmissionCycleConfig config = getOrCreateCycleConfig();
+        config.setAcademicYear(dto.academicYear().trim());
+        config.setAdmissionsOpen(dto.admissionsOpen());
+        config.setBoysSeatLimit(dto.boysSeatLimit() != null ? dto.boysSeatLimit() : 0);
+        config.setGirlsSeatLimit(dto.girlsSeatLimit() != null ? dto.girlsSeatLimit() : 0);
+        config.setOpenQuotaPct(dto.openQuotaPct());
+        config.setObcQuotaPct(dto.obcQuotaPct());
+        config.setScQuotaPct(dto.scQuotaPct());
+        config.setStQuotaPct(dto.stQuotaPct());
+        config.setVjntQuotaPct(dto.vjntQuotaPct());
+        config.setEwsQuotaPct(dto.ewsQuotaPct());
+        if (StringUtils.hasText(dto.meritListTitle())) {
+            config.setMeritListTitle(dto.meritListTitle().trim());
+        }
+        config.setUpdatedAt(LocalDateTime.now());
+
+        cycleConfigRepository.save(config);
+        return getAdmissionCycleSummary();
+    }
+
+    /**
+     * Automated Merit & Category Priority Engine:
+     * Ranks PENDING / SELECTED candidates separately for Boys & Girls hostels based on
+     * Merit % (DESC), Distance from Sakoli (DESC), and Category Reservation Quotas.
+     */
+    public MeritListGenerateResultDto generateMeritList(String reviewerUsername) {
+        AdmissionCycleConfig config = getOrCreateCycleConfig();
+        BedInventory inventory = computeLiveBedInventory();
+
+        int boysTarget = (config.getBoysSeatLimit() != null && config.getBoysSeatLimit() > 0)
+                ? config.getBoysSeatLimit()
+                : (int) inventory.boysVacantBeds();
+        int girlsTarget = (config.getGirlsSeatLimit() != null && config.getGirlsSeatLimit() > 0)
+                ? config.getGirlsSeatLimit()
+                : (int) inventory.girlsVacantBeds();
+
+        List<HostelApplication> eligible = applicationRepository.findAll().stream()
+                .filter(a -> a.getStatus() == ApplicationStatus.PENDING || a.getStatus() == ApplicationStatus.SELECTED)
+                .toList();
+
+        List<HostelApplication> boysPool = eligible.stream()
+                .filter(a -> "MALE".equalsIgnoreCase(a.getGender()))
+                .sorted(MERIT_COMPARATOR)
+                .toList();
+        List<HostelApplication> girlsPool = eligible.stream()
+                .filter(a -> "FEMALE".equalsIgnoreCase(a.getGender()))
+                .sorted(MERIT_COMPARATOR)
+                .toList();
+
+        LocalDateTime now = LocalDateTime.now();
+        String roundLabel = "AY " + config.getAcademicYear() + " Merit List";
+
+        BlockMeritOutcome boysOutcome = allocateBlockByMeritAndQuota(boysPool, boysTarget, config, reviewerUsername, now, roundLabel);
+        BlockMeritOutcome girlsOutcome = allocateBlockByMeritAndQuota(girlsPool, girlsTarget, config, reviewerUsername, now, roundLabel);
+
+        List<HostelApplication> updated = new ArrayList<>();
+        updated.addAll(boysOutcome.updatedApps());
+        updated.addAll(girlsOutcome.updatedApps());
+        applicationRepository.saveAll(updated);
+
+        int totalWaitlisted = boysOutcome.waitlistedCount() + girlsOutcome.waitlistedCount();
+        String message = String.format(
+                "Auto-generated %s: %d Boys selected (target %d beds), %d Girls selected (target %d beds), %d Waitlisted.",
+                roundLabel,
+                boysOutcome.selectedCount(), boysTarget,
+                girlsOutcome.selectedCount(), girlsTarget,
+                totalWaitlisted
+        );
+
+        List<HostelApplicationResponseDto> rankedDtos = updated.stream()
+                .map(this::mapToResponseDto)
+                .toList();
+
+        return new MeritListGenerateResultDto(
+                config.getAcademicYear(),
+                boysTarget,
+                boysOutcome.selectedCount(),
+                girlsTarget,
+                girlsOutcome.selectedCount(),
+                totalWaitlisted,
+                message,
+                rankedDtos
+        );
+    }
+
+    /**
+     * Admin publishes or unpublishes the reviewed merit list so students can view it publicly.
+     */
+    public AdmissionCycleSummaryDto publishMeritList(MeritPublishRequestDto dto, String publisherEmail) {
+        AdmissionCycleConfig config = getOrCreateCycleConfig();
+        config.setMeritListPublished(dto.published());
+        if (StringUtils.hasText(dto.meritListTitle())) {
+            config.setMeritListTitle(dto.meritListTitle().trim());
+        }
+        if (dto.published()) {
+            config.setPublishedAt(LocalDateTime.now());
+            config.setPublishedBy(publisherEmail);
+        }
+        config.setUpdatedAt(LocalDateTime.now());
+        cycleConfigRepository.save(config);
+        return getAdmissionCycleSummary();
+    }
+
+    /**
+     * Publicly accessible Merit List (privacy-safe: hides phone, email, home address).
+     */
+    @Transactional(readOnly = true)
+    public PublicMeritListDto getPublicMeritList() {
+        Optional<AdmissionCycleConfig> existingConfig = cycleConfigRepository.findAll().stream().findFirst();
+        AdmissionCycleConfig config = existingConfig.orElseGet(AdmissionCycleConfig::new);
+        BedInventory inventory = computeLiveBedInventory();
+
+        if (!config.isMeritListPublished()) {
+            return new PublicMeritListDto(
+                    false,
+                    config.isAdmissionsOpen(),
+                    config.getAcademicYear(),
+                    config.getMeritListTitle(),
+                    config.getPublishedAt(),
+                    inventory.boysVacantBeds(),
+                    inventory.girlsVacantBeds(),
+                    0,
+                    0,
+                    0,
+                    List.of()
+            );
+        }
+
+        List<HostelApplication> list = applicationRepository.findAll().stream()
+                .filter(a -> a.getStatus() == ApplicationStatus.SELECTED
+                        || a.getStatus() == ApplicationStatus.ADMITTED
+                        || (a.getStatus() == ApplicationStatus.PENDING && a.getMeritRank() != null))
+                .sorted(Comparator
+                        .comparing((HostelApplication a) -> "MALE".equalsIgnoreCase(a.getGender()) ? 0 : 1)
+                        .thenComparing(HostelApplication::getMeritRank, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(MERIT_COMPARATOR))
+                .toList();
+
+        long selectedBoys = list.stream()
+                .filter(a -> "MALE".equalsIgnoreCase(a.getGender())
+                        && (a.getStatus() == ApplicationStatus.SELECTED || a.getStatus() == ApplicationStatus.ADMITTED))
+                .count();
+        long selectedGirls = list.stream()
+                .filter(a -> "FEMALE".equalsIgnoreCase(a.getGender())
+                        && (a.getStatus() == ApplicationStatus.SELECTED || a.getStatus() == ApplicationStatus.ADMITTED))
+                .count();
+        long waitlisted = list.stream()
+                .filter(a -> a.getStatus() == ApplicationStatus.PENDING)
+                .count();
+
+        List<PublicMeritEntryDto> entries = list.stream()
+                .map(a -> new PublicMeritEntryDto(
+                        a.getMeritRank(),
+                        a.getApplicationNumber(),
+                        a.getFullName(),
+                        a.getEnrollmentNumber(),
+                        a.getCourse(),
+                        a.getSemester(),
+                        a.getGender(),
+                        a.getCategory(),
+                        a.getMeritPercentage(),
+                        a.getDistanceFromCollege(),
+                        a.getAllottedQuota(),
+                        a.getStatus(),
+                        a.getAllocatedHostel() != null ? a.getAllocatedHostel().getName() : null,
+                        a.getAllocatedRoom() != null ? a.getAllocatedRoom().getRoomNumber() : null
+                ))
+                .toList();
+
+        return new PublicMeritListDto(
+                true,
+                config.isAdmissionsOpen(),
+                config.getAcademicYear(),
+                config.getMeritListTitle(),
+                config.getPublishedAt(),
+                inventory.boysVacantBeds(),
+                inventory.girlsVacantBeds(),
+                selectedBoys,
+                selectedGirls,
+                waitlisted,
+                entries
+        );
+    }
+
+    private BlockMeritOutcome allocateBlockByMeritAndQuota(
+            List<HostelApplication> sortedCandidates,
+            int targetSeats,
+            AdmissionCycleConfig config,
+            String reviewerUsername,
+            LocalDateTime now,
+            String roundLabel) {
+
+        if (sortedCandidates.isEmpty()) {
+            return new BlockMeritOutcome(List.of(), 0, 0);
+        }
+
+        int seatsToFill = Math.max(0, Math.min(targetSeats, sortedCandidates.size()));
+        List<HostelApplication> selectedOrdered = new ArrayList<>();
+        Set<Long> selectedIds = new HashSet<>();
+
+        if (seatsToFill > 0) {
+            int obcTarget = (int) Math.round(seatsToFill * (config.getObcQuotaPct() / 100.0));
+            int scTarget = (int) Math.round(seatsToFill * (config.getScQuotaPct() / 100.0));
+            int stTarget = (int) Math.round(seatsToFill * (config.getStQuotaPct() / 100.0));
+            int vjntTarget = (int) Math.round(seatsToFill * (config.getVjntQuotaPct() / 100.0));
+            int ewsTarget = (int) Math.round(seatsToFill * (config.getEwsQuotaPct() / 100.0));
+
+            int reservedSum = obcTarget + scTarget + stTarget + vjntTarget + ewsTarget;
+            int openTarget = Math.max(0, seatsToFill - reservedSum);
+
+            // 1. Fill Open Merit first (highest scores irrespective of category)
+            for (HostelApplication app : sortedCandidates) {
+                if (openTarget <= 0) break;
+                if (selectedIds.add(app.getId())) {
+                    app.setAllottedQuota("OPEN MERIT");
+                    selectedOrdered.add(app);
+                    openTarget--;
+                }
+            }
+
+            // 2. Fill Category Reservation Quotas from remaining merit-ordered candidates
+            fillCategoryBucket(sortedCandidates, selectedOrdered, selectedIds, "OBC", "OBC QUOTA", obcTarget, seatsToFill);
+            fillCategoryBucket(sortedCandidates, selectedOrdered, selectedIds, "SC", "SC QUOTA", scTarget, seatsToFill);
+            fillCategoryBucket(sortedCandidates, selectedOrdered, selectedIds, "ST", "ST QUOTA", stTarget, seatsToFill);
+            fillCategoryBucket(sortedCandidates, selectedOrdered, selectedIds, "VJNT", "VJNT/NT QUOTA", vjntTarget, seatsToFill);
+            fillCategoryBucket(sortedCandidates, selectedOrdered, selectedIds, "EWS", "EWS QUOTA", ewsTarget, seatsToFill);
+
+            // 3. Spillover: any unfilled reserved seats go to highest remaining merit candidates
+            for (HostelApplication app : sortedCandidates) {
+                if (selectedOrdered.size() >= seatsToFill) break;
+                if (selectedIds.add(app.getId())) {
+                    app.setAllottedQuota("OPEN (SPILLOVER)");
+                    selectedOrdered.add(app);
+                }
+            }
+        }
+
+        // Re-sort selected in strict display order (Open Merit / Merit % descending)
+        selectedOrdered.sort(MERIT_COMPARATOR);
+
+        List<HostelApplication> updated = new ArrayList<>();
+        int rank = 1;
+        for (HostelApplication winner : selectedOrdered) {
+            winner.setStatus(ApplicationStatus.SELECTED);
+            winner.setMeritRank(rank++);
+            winner.setMeritRound(roundLabel);
+            winner.setRejectionReason(null);
+            winner.setReviewedBy(reviewerUsername);
+            winner.setReviewedAt(now);
+            winner.setRemarks("Auto-shortlisted under " + winner.getAllottedQuota() + " (Rank #" + winner.getMeritRank() + ")");
+            updated.add(winner);
+        }
+
+        int waitlistCount = 0;
+        for (HostelApplication app : sortedCandidates) {
+            if (!selectedIds.contains(app.getId())) {
+                app.setStatus(ApplicationStatus.PENDING);
+                app.setMeritRank(rank++);
+                app.setAllottedQuota("WAITLIST");
+                app.setMeritRound(roundLabel);
+                app.setRejectionReason(null);
+                app.setReviewedBy(reviewerUsername);
+                app.setReviewedAt(now);
+                updated.add(app);
+                waitlistCount++;
+            }
+        }
+
+        return new BlockMeritOutcome(updated, selectedOrdered.size(), waitlistCount);
+    }
+
+    private void fillCategoryBucket(
+            List<HostelApplication> sortedCandidates,
+            List<HostelApplication> selectedOrdered,
+            Set<Long> selectedIds,
+            String bucketKey,
+            String quotaLabel,
+            int targetCount,
+            int maxSeats) {
+        int remaining = targetCount;
+        for (HostelApplication app : sortedCandidates) {
+            if (remaining <= 0 || selectedOrdered.size() >= maxSeats) break;
+            if (selectedIds.contains(app.getId())) continue;
+            if (bucketKey.equals(normalizeCategoryBucket(app.getCategory()))) {
+                selectedIds.add(app.getId());
+                app.setAllottedQuota(quotaLabel);
+                selectedOrdered.add(app);
+                remaining--;
+            }
+        }
+    }
+
+    private String normalizeCategoryBucket(String rawCategory) {
+        if (!StringUtils.hasText(rawCategory)) return "OPEN";
+        String upper = rawCategory.trim().toUpperCase();
+        if (upper.startsWith("NT") || upper.equals("VJNT") || upper.equals("SBC") || upper.equals("DT/VJ")) {
+            return "VJNT";
+        }
+        if (upper.contains("OBC") || upper.equals("SEBC")) return "OBC";
+        if (upper.equals("SC")) return "SC";
+        if (upper.equals("ST")) return "ST";
+        if (upper.equals("EWS")) return "EWS";
+        return "OPEN";
+    }
+
+    private AdmissionCycleConfig getOrCreateCycleConfig() {
+        return cycleConfigRepository.findAll().stream()
+                .findFirst()
+                .orElseGet(() -> cycleConfigRepository.save(new AdmissionCycleConfig()));
+    }
+
+    private BedInventory computeLiveBedInventory() {
+        List<Long> boysHostelIds = hostelRepository.findByHostelTypeAndActiveTrue(HostelType.BOYS)
+                .stream().map(Hostel::getId).toList();
+        List<Long> girlsHostelIds = hostelRepository.findByHostelTypeAndActiveTrue(HostelType.GIRLS)
+                .stream().map(Hostel::getId).toList();
+
+        long boysTotal = boysHostelIds.isEmpty() ? 0 : roomRepository.sumCapacityByHostelIdIn(boysHostelIds);
+        long boysOccupied = boysHostelIds.isEmpty() ? 0 : roomAllocationRepository.countByRoomHostelIdInAndStatus(boysHostelIds, AllocationStatus.ACTIVE);
+        long boysVacant = Math.max(0, boysTotal - boysOccupied);
+
+        long girlsTotal = girlsHostelIds.isEmpty() ? 0 : roomRepository.sumCapacityByHostelIdIn(girlsHostelIds);
+        long girlsOccupied = girlsHostelIds.isEmpty() ? 0 : roomAllocationRepository.countByRoomHostelIdInAndStatus(girlsHostelIds, AllocationStatus.ACTIVE);
+        long girlsVacant = Math.max(0, girlsTotal - girlsOccupied);
+
+        return new BedInventory(boysTotal, boysOccupied, boysVacant, girlsTotal, girlsOccupied, girlsVacant);
+    }
+
+    private record BedInventory(
+            long boysTotalBeds,
+            long boysOccupiedBeds,
+            long boysVacantBeds,
+            long girlsTotalBeds,
+            long girlsOccupiedBeds,
+            long girlsVacantBeds
+    ) {}
+
+    private record BlockMeritOutcome(
+            List<HostelApplication> updatedApps,
+            int selectedCount,
+            int waitlistedCount
+    ) {}
 
     private String generateUniqueApplicationNumber() {
         Random random = new Random();
@@ -334,7 +741,10 @@ public class HostelApplicationService {
                 app.getStudent() != null ? app.getStudent().getId() : null,
                 app.getAppliedAt(),
                 app.getReviewedAt(),
-                app.getReviewedBy()
+                app.getReviewedBy(),
+                app.getMeritRank(),
+                app.getAllottedQuota(),
+                app.getMeritRound()
         );
     }
 }

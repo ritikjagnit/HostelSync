@@ -160,6 +160,14 @@ export default function AdmissionStatusModal({ isOpen, onClose, initialQuery = '
                   <span className="adm-label">Merit Marks:</span>
                   <span className="adm-val">{statusResult.meritPercentage}%</span>
                 </div>
+                {statusResult.meritRank != null && (
+                  <div className="adm-receipt-item">
+                    <span className="adm-label">Merit Rank &amp; Quota:</span>
+                    <span className="adm-val">
+                      <strong>#{statusResult.meritRank}</strong> &bull; {statusResult.allottedQuota || 'MERIT'}
+                    </span>
+                  </div>
+                )}
                 <div className="adm-receipt-item">
                   <span className="adm-label">Application Date:</span>
                   <span className="adm-val">

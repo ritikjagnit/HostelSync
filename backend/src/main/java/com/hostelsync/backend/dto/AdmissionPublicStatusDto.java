@@ -21,5 +21,8 @@ public record AdmissionPublicStatusDto(
         String allocatedHostelName,
         String allocatedRoomNumber,
         LocalDateTime appliedAt,
-        LocalDateTime reviewedAt
+        LocalDateTime reviewedAt,
+        Integer meritRank,
+        String allottedQuota,
+        String meritRound
 ) {}
