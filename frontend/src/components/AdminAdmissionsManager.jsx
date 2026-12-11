@@ -63,6 +63,8 @@ export default function AdminAdmissionsManager({
   const [cycleForm, setCycleForm] = useState({
     academicYear: '2026-27',
     admissionsOpen: true,
+    admissionStartDate: '',
+    admissionLastDate: '',
     boysSeatLimit: 0,
     girlsSeatLimit: 0,
     openQuotaPct: 40,
@@ -288,6 +290,8 @@ export default function AdminAdmissionsManager({
       setCycleForm({
         academicYear: cycleSummary.academicYear || '2026-27',
         admissionsOpen: Boolean(cycleSummary.admissionsOpen),
+        admissionStartDate: cycleSummary.admissionStartDate || '',
+        admissionLastDate: cycleSummary.admissionLastDate || '',
         boysSeatLimit: cycleSummary.boysSeatLimit ?? 0,
         girlsSeatLimit: cycleSummary.girlsSeatLimit ?? 0,
         openQuotaPct: cycleSummary.openQuotaPct ?? 40,
@@ -317,6 +321,10 @@ export default function AdminAdmissionsManager({
       setFeedbackError(`Reservation percentages must equal exactly 100% (currently ${quotaSum}%).`);
       return;
     }
+    if (cycleForm.admissionStartDate && cycleForm.admissionLastDate && cycleForm.admissionLastDate < cycleForm.admissionStartDate) {
+      setFeedbackError('Admission Last Date cannot be earlier than Admission Start Date.');
+      return;
+    }
 
     setEngineBusy(true);
     clearFeedback();
@@ -327,6 +335,8 @@ export default function AdminAdmissionsManager({
         body: JSON.stringify({
           academicYear: cycleForm.academicYear.trim(),
           admissionsOpen: Boolean(cycleForm.admissionsOpen),
+          admissionStartDate: cycleForm.admissionStartDate || null,
+          admissionLastDate: cycleForm.admissionLastDate || null,
           boysSeatLimit: Number(cycleForm.boysSeatLimit || 0),
           girlsSeatLimit: Number(cycleForm.girlsSeatLimit || 0),
           openQuotaPct: Number(cycleForm.openQuotaPct || 0),
@@ -575,10 +585,14 @@ export default function AdminAdmissionsManager({
           </div>
 
           <div className="adm-engine-box">
-            <span className="box-lbl">Intake &amp; Portal Status</span>
-            <span className="box-val">{cycleSummary?.admissionsOpen !== false ? 'Forms Open' : 'Forms Closed'}</span>
+            <span className="box-lbl">Admission Window &amp; Deadline</span>
+            <span className="box-val">
+              {cycleSummary?.submissionOpenNow === false ? 'Closed / Expired' : 'Forms Open'}
+            </span>
             <span className="box-sub">
-              Sorted automatically by Merit % &rarr; Category &rarr; Distance
+              {cycleSummary?.admissionStartDate || cycleSummary?.admissionLastDate
+                ? `${cycleSummary.admissionStartDate || 'Immediate'} to ${cycleSummary.admissionLastDate || 'No Deadline'}`
+                : 'No fixed start/last date set yet'}
             </span>
           </div>
         </div>
@@ -1187,6 +1201,27 @@ export default function AdminAdmissionsManager({
                     />
                     <span>Accept Online Applications (Forms Open)</span>
                   </label>
+                </div>
+              </div>
+
+              <div className="adm-form-row" style={{ marginTop: '0.75rem' }}>
+                <div className="adm-form-group">
+                  <label htmlFor="cfg-start-date">Admission Start Date</label>
+                  <input
+                    id="cfg-start-date"
+                    type="date"
+                    value={cycleForm.admissionStartDate}
+                    onChange={(e) => setCycleForm((p) => ({ ...p, admissionStartDate: e.target.value }))}
+                  />
+                </div>
+                <div className="adm-form-group">
+                  <label htmlFor="cfg-last-date">Last Date (Strict Deadline)</label>
+                  <input
+                    id="cfg-last-date"
+                    type="date"
+                    value={cycleForm.admissionLastDate}
+                    onChange={(e) => setCycleForm((p) => ({ ...p, admissionLastDate: e.target.value }))}
+                  />
                 </div>
               </div>
 

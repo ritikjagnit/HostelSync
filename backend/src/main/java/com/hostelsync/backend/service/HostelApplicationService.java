@@ -61,8 +61,17 @@ public class HostelApplicationService {
      */
     public HostelApplicationResponseDto apply(HostelApplicationApplyDto dto) {
         AdmissionCycleConfig config = getOrCreateCycleConfig();
+        LocalDate today = LocalDate.now();
         if (!config.isAdmissionsOpen()) {
             throw new InvalidOperationException("Online hostel admissions for AY " + config.getAcademicYear() + " are currently closed by the Hostel Administration.");
+        }
+        if (config.getAdmissionStartDate() != null && today.isBefore(config.getAdmissionStartDate())) {
+            throw new InvalidOperationException("Hostel admissions for AY " + config.getAcademicYear()
+                    + " will open on " + config.getAdmissionStartDate() + ". Early submissions are not accepted yet.");
+        }
+        if (config.getAdmissionLastDate() != null && today.isAfter(config.getAdmissionLastDate())) {
+            throw new InvalidOperationException("Hostel admission deadline (" + config.getAdmissionLastDate()
+                    + ") has passed. Late submissions are not accepted.");
         }
 
         String enrollment = dto.enrollmentNumber().trim().toUpperCase();
@@ -148,8 +157,12 @@ public class HostelApplicationService {
         String cleanCourse = StringUtils.hasText(course) && !"ALL".equalsIgnoreCase(course) ? course.trim() : null;
         String cleanSearch = StringUtils.hasText(search) ? search.trim() : null;
 
+        AdmissionCycleConfig config = cycleConfigRepository.findAll().stream().findFirst().orElse(null);
         List<HostelApplication> list = applicationRepository.searchApplications(status, cleanGender, cleanCourse, cleanSearch);
-        return list.stream().map(this::mapToResponseDto).toList();
+        return list.stream()
+                .filter(app -> isWithinAdmissionDeadline(app, config))
+                .map(this::mapToResponseDto)
+                .toList();
     }
 
     /**
@@ -325,6 +338,9 @@ public class HostelApplicationService {
         return new AdmissionCycleSummaryDto(
                 config.getAcademicYear(),
                 config.isAdmissionsOpen(),
+                config.getAdmissionStartDate(),
+                config.getAdmissionLastDate(),
+                isSubmissionWindowOpen(config, LocalDate.now()),
                 config.getBoysSeatLimit(),
                 config.getGirlsSeatLimit(),
                 config.getOpenQuotaPct(),
@@ -350,7 +366,7 @@ public class HostelApplicationService {
     }
 
     /**
-     * Admin updates yearly intake settings and DTE category reservation percentages.
+     * Admin updates yearly intake settings, start/last dates, and DTE category reservation percentages.
      */
     public AdmissionCycleSummaryDto updateCycleConfig(AdmissionCycleConfigUpdateDto dto) {
         int sum = dto.openQuotaPct() + dto.obcQuotaPct() + dto.scQuotaPct()
@@ -358,10 +374,17 @@ public class HostelApplicationService {
         if (sum != 100) {
             throw new InvalidOperationException("Category quota percentages must add up to exactly 100% (currently " + sum + "%).");
         }
+        if (dto.admissionStartDate() != null && dto.admissionLastDate() != null
+                && dto.admissionLastDate().isBefore(dto.admissionStartDate())) {
+            throw new InvalidOperationException("Admission last date (" + dto.admissionLastDate()
+                    + ") cannot be earlier than start date (" + dto.admissionStartDate() + ").");
+        }
 
         AdmissionCycleConfig config = getOrCreateCycleConfig();
         config.setAcademicYear(dto.academicYear().trim());
         config.setAdmissionsOpen(dto.admissionsOpen());
+        config.setAdmissionStartDate(dto.admissionStartDate());
+        config.setAdmissionLastDate(dto.admissionLastDate());
         config.setBoysSeatLimit(dto.boysSeatLimit() != null ? dto.boysSeatLimit() : 0);
         config.setGirlsSeatLimit(dto.girlsSeatLimit() != null ? dto.girlsSeatLimit() : 0);
         config.setOpenQuotaPct(dto.openQuotaPct());
@@ -397,6 +420,7 @@ public class HostelApplicationService {
 
         List<HostelApplication> eligible = applicationRepository.findAll().stream()
                 .filter(a -> a.getStatus() == ApplicationStatus.PENDING || a.getStatus() == ApplicationStatus.SELECTED)
+                .filter(a -> isWithinAdmissionDeadline(a, config))
                 .toList();
 
         List<HostelApplication> boysPool = eligible.stream()
@@ -471,10 +495,15 @@ public class HostelApplicationService {
         AdmissionCycleConfig config = existingConfig.orElseGet(AdmissionCycleConfig::new);
         BedInventory inventory = computeLiveBedInventory();
 
+        boolean openNow = isSubmissionWindowOpen(config, LocalDate.now());
+
         if (!config.isMeritListPublished()) {
             return new PublicMeritListDto(
                     false,
                     config.isAdmissionsOpen(),
+                    config.getAdmissionStartDate(),
+                    config.getAdmissionLastDate(),
+                    openNow,
                     config.getAcademicYear(),
                     config.getMeritListTitle(),
                     config.getPublishedAt(),
@@ -488,6 +517,7 @@ public class HostelApplicationService {
         }
 
         List<HostelApplication> list = applicationRepository.findAll().stream()
+                .filter(a -> isWithinAdmissionDeadline(a, config))
                 .filter(a -> a.getStatus() == ApplicationStatus.SELECTED
                         || a.getStatus() == ApplicationStatus.ADMITTED
                         || (a.getStatus() == ApplicationStatus.PENDING && a.getMeritRank() != null))
@@ -531,6 +561,9 @@ public class HostelApplicationService {
         return new PublicMeritListDto(
                 true,
                 config.isAdmissionsOpen(),
+                config.getAdmissionStartDate(),
+                config.getAdmissionLastDate(),
+                openNow,
                 config.getAcademicYear(),
                 config.getMeritListTitle(),
                 config.getPublishedAt(),
@@ -541,6 +574,29 @@ public class HostelApplicationService {
                 waitlisted,
                 entries
         );
+    }
+
+    private boolean isSubmissionWindowOpen(AdmissionCycleConfig config, LocalDate today) {
+        if (config == null || !config.isAdmissionsOpen()) {
+            return false;
+        }
+        if (config.getAdmissionStartDate() != null && today.isBefore(config.getAdmissionStartDate())) {
+            return false;
+        }
+        if (config.getAdmissionLastDate() != null && today.isAfter(config.getAdmissionLastDate())) {
+            return false;
+        }
+        return true;
+    }
+
+    private boolean isWithinAdmissionDeadline(HostelApplication app, AdmissionCycleConfig config) {
+        if (config == null || config.getAdmissionLastDate() == null || app.getStatus() == ApplicationStatus.ADMITTED) {
+            return true;
+        }
+        if (app.getAppliedAt() == null) {
+            return true;
+        }
+        return !app.getAppliedAt().toLocalDate().isAfter(config.getAdmissionLastDate());
     }
 
     private BlockMeritOutcome allocateBlockByMeritAndQuota(

@@ -222,7 +222,7 @@ class HostelAdmissionTest {
 
         // 2. Reject invalid quota configuration (does not sum to 100)
         AdmissionCycleConfigUpdateDto invalidQuota = new AdmissionCycleConfigUpdateDto(
-                "2026-27", true, 3, 2, 50, 20, 10, 10, 10, 10, "Invalid"
+                "2026-27", true, LocalDate.now().minusDays(2), LocalDate.now().plusDays(10), 3, 2, 50, 20, 10, 10, 10, 10, "Invalid"
         );
         mockMvc.perform(put("/api/admin/admissions/cycle")
                         .header("Authorization", "Bearer " + adminToken)
@@ -230,9 +230,9 @@ class HostelAdmissionTest {
                         .content(objectMapper.writeValueAsString(invalidQuota)))
                 .andExpect(status().isConflict());
 
-        // 3. Configure valid cycle: 3 Boys seats (40% OPEN = 1, 19% OBC = 1, 13% SC = 0 -> ~1 etc.; let's use 50% OPEN, 25% OBC, 25% SC, 0% rest -> for 4 seats: 2 OPEN, 1 OBC, 1 SC)
+        // 3. Configure valid cycle: 4 Boys seats (50% OPEN, 25% OBC, 25% SC)
         AdmissionCycleConfigUpdateDto validCycle = new AdmissionCycleConfigUpdateDto(
-                "2026-27", true, 4, 2, 50, 25, 25, 0, 0, 0, "AY 2026-27 Official First Merit List"
+                "2026-27", true, LocalDate.now().minusDays(2), LocalDate.now().plusDays(10), 4, 2, 50, 25, 25, 0, 0, 0, "AY 2026-27 Official First Merit List"
         );
         mockMvc.perform(put("/api/admin/admissions/cycle")
                         .header("Authorization", "Bearer " + adminToken)
@@ -291,5 +291,59 @@ class HostelAdmissionTest {
 
         org.junit.jupiter.api.Assertions.assertFalse(publicJson.contains("9000000001"));
         org.junit.jupiter.api.Assertions.assertFalse(publicJson.contains("aarav@ex.com"));
+    }
+
+    @Test
+    @DisplayName("Admission window enforces start date and last date strictly and hides late submissions")
+    void testAdmissionStartAndLastDateStrictEnforcement() throws Exception {
+        // 1. Reject lastDate earlier than startDate
+        AdmissionCycleConfigUpdateDto invalidDates = new AdmissionCycleConfigUpdateDto(
+                "2026-27", true, LocalDate.now().plusDays(5), LocalDate.now().plusDays(1), 0, 0, 40, 19, 13, 7, 11, 10, "Invalid Window"
+        );
+        mockMvc.perform(put("/api/admin/admissions/cycle")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalidDates)))
+                .andExpect(status().isConflict());
+
+        HostelApplicationApplyDto sampleDto = new HostelApplicationApplyDto(
+                "Late Applicant", "late.applicant@example.com", "9811111111", "EN26LATE99",
+                "Diploma in Computer Engineering", 1, "MALE", "OPEN", 92.0,
+                "Parent Late", "9811111112", "Sakoli", 35.0, null
+        );
+
+        // 2. Future startDate blocks submissions
+        AdmissionCycleConfigUpdateDto futureWindow = new AdmissionCycleConfigUpdateDto(
+                "2026-27", true, LocalDate.now().plusDays(2), LocalDate.now().plusDays(15), 0, 0, 40, 19, 13, 7, 11, 10, "Future Window"
+        );
+        mockMvc.perform(put("/api/admin/admissions/cycle")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(futureWindow)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.submissionOpenNow", is(false)));
+
+        mockMvc.perform(post("/api/admissions/apply")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(sampleDto)))
+                .andExpect(status().isConflict());
+
+        // 3. Expired lastDate blocks submissions and ensures no data is saved
+        AdmissionCycleConfigUpdateDto expiredWindow = new AdmissionCycleConfigUpdateDto(
+                "2026-27", true, LocalDate.now().minusDays(10), LocalDate.now().minusDays(1), 0, 0, 40, 19, 13, 7, 11, 10, "Expired Window"
+        );
+        mockMvc.perform(put("/api/admin/admissions/cycle")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(expiredWindow)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.submissionOpenNow", is(false)));
+
+        mockMvc.perform(post("/api/admissions/apply")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(sampleDto)))
+                .andExpect(status().isConflict());
+
+        org.junit.jupiter.api.Assertions.assertTrue(applicationRepository.findByEnrollmentNumber("EN26LATE99").isEmpty());
     }
 }

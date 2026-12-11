@@ -166,7 +166,9 @@ export default function HostelLandingPage() {
                 className="btn btn-primary gov-btn-cta gov-btn-apply-hero"
                 onClick={() => setIsRegModalOpen(true)}
               >
-                Online Hostel Admission (2026-27) &rarr;
+                {meritBanner && meritBanner.submissionOpenNow === false
+                  ? 'Admissions Closed (View Dates)'
+                  : `Online Hostel Admission (${meritBanner?.academicYear || '2026-27'})`} &rarr;
               </button>
               <button
                 type="button"

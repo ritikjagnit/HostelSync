@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -25,6 +26,12 @@ public class AdmissionCycleConfig {
 
     @Column(name = "admissions_open", nullable = false)
     private boolean admissionsOpen = true;
+
+    @Column(name = "admission_start_date")
+    private LocalDate admissionStartDate;
+
+    @Column(name = "admission_last_date")
+    private LocalDate admissionLastDate;
 
     @Min(0)
     @Column(name = "boys_seat_limit")
@@ -98,6 +105,22 @@ public class AdmissionCycleConfig {
 
     public void setAdmissionsOpen(boolean admissionsOpen) {
         this.admissionsOpen = admissionsOpen;
+    }
+
+    public LocalDate getAdmissionStartDate() {
+        return admissionStartDate;
+    }
+
+    public void setAdmissionStartDate(LocalDate admissionStartDate) {
+        this.admissionStartDate = admissionStartDate;
+    }
+
+    public LocalDate getAdmissionLastDate() {
+        return admissionLastDate;
+    }
+
+    public void setAdmissionLastDate(LocalDate admissionLastDate) {
+        this.admissionLastDate = admissionLastDate;
     }
 
     public Integer getBoysSeatLimit() {

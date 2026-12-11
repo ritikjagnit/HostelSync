@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { getApiUrl } from '../config/api';
 import './HostelRegistrationModal.css';
 
@@ -33,8 +33,27 @@ export default function HostelRegistrationModal({ isOpen, onClose, onTrackStatus
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [submittedData, setSubmittedData] = useState(null);
+  const [cycleWindow, setCycleWindow] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    fetch(getApiUrl('/api/admissions/merit-list'))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json) setCycleWindow(json);
+      })
+      .catch(() => {
+        // Ignore silently if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const isWindowClosed = cycleWindow && cycleWindow.submissionOpenNow === false;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -226,9 +245,54 @@ export default function HostelRegistrationModal({ isOpen, onClose, onTrackStatus
                 </button>
               </div>
             </div>
+          ) : isWindowClosed ? (
+            <div className="adm-success-container" style={{ textAlign: 'center', padding: '1.5rem 1rem' }}>
+              <div style={{ display: 'inline-block', background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', borderRadius: '9999px', padding: '0.3rem 0.9rem', fontSize: '0.75rem', fontWeight: 800, marginBottom: '0.85rem' }}>
+                ADMISSION SUBMISSIONS CLOSED
+              </div>
+              <h3 style={{ margin: '0 0 0.5rem', color: '#0f172a' }}>
+                Online Hostel Application Window is Not Active
+              </h3>
+              <p style={{ color: '#475569', fontSize: '0.9rem', lineHeight: 1.6, maxWidth: 520, margin: '0 auto 1rem' }}>
+                {cycleWindow?.admissionStartDate || cycleWindow?.admissionLastDate ? (
+                  <>
+                    Official application schedule for AY {cycleWindow?.academicYear || '2026-27'}:{' '}
+                    <strong>{cycleWindow.admissionStartDate || 'Open'}</strong> to{' '}
+                    <strong>{cycleWindow.admissionLastDate || 'Closed'}</strong>.
+                    <br />
+                    Forms submitted outside this deadline are automatically blocked and not recorded.
+                  </>
+                ) : (
+                  'Online applications are currently closed by the Hostel Administration. Please check back or view the published merit list.'
+                )}
+              </p>
+              <div className="adm-success-actions" style={{ justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  className="adm-btn adm-btn-secondary"
+                  onClick={() => {
+                    onClose();
+                    if (onTrackStatusClick) onTrackStatusClick('');
+                  }}
+                >
+                  Track Existing Application
+                </button>
+                <button type="button" className="adm-btn adm-btn-primary" onClick={onClose}>
+                  Close
+                </button>
+              </div>
+            </div>
           ) : (
             /* Registration Form */
             <form onSubmit={handleSubmit} className="adm-form">
+              {(cycleWindow?.admissionStartDate || cycleWindow?.admissionLastDate) && (
+                <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', padding: '0.65rem 0.9rem', borderRadius: '0.5rem', fontSize: '0.84rem', fontWeight: 600, marginBottom: '0.9rem' }}>
+                  Admission Schedule ({cycleWindow.academicYear || '2026-27'}):{' '}
+                  <strong>{cycleWindow.admissionStartDate || 'Open Now'}</strong> to Last Date{' '}
+                  <strong>{cycleWindow.admissionLastDate || 'Open'}</strong>. Submissions after last date are not accepted.
+                </div>
+              )}
+
               {errorMessage && (
                 <div className="adm-alert-error" role="alert">
                   <strong>Registration Error:</strong> {errorMessage}
