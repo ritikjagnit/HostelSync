@@ -30,11 +30,16 @@ public record HostelApplicationResponseDto(
         String allocatedHostelName,
         Long allocatedRoomId,
         String allocatedRoomNumber,
+        Integer allocatedRoomFloor,
         Long studentId,
         LocalDateTime appliedAt,
         LocalDateTime reviewedAt,
         String reviewedBy,
         Integer meritRank,
         String allottedQuota,
-        String meritRound
+        String meritRound,
+        String generatedUsername,
+        String generatedPassword,
+        Boolean credentialEmailSent,
+        String credentialEmailMessage
 ) {}

@@ -16,5 +16,6 @@ public record PublicMeritEntryDto(
         String allottedQuota,
         ApplicationStatus status,
         String allocatedHostelName,
-        String allocatedRoomNumber
+        String allocatedRoomNumber,
+        Integer allocatedRoomFloor
 ) {}

@@ -247,6 +247,9 @@ class HostelAdmissionTest {
                 .filter(a -> a.getStatus() == ApplicationStatus.PENDING || a.getStatus() == ApplicationStatus.SELECTED)
                 .forEach(a -> applicationRepository.delete(a));
 
+        // Ensure at least 4 vacant boys beds exist for this test transaction
+        Room meritRoom = roomRepository.save(new Room("M-205", 2, 4, boysHostel));
+
         // 4. Create 5 male candidates with distinct marks and categories
         applicationRepository.save(new HostelApplication("HSA-M-01", "Aarav OpenTop", "aarav@ex.com", "9000000001", "ENM01", "Computer", 1, "MALE", "OPEN", 94.0, "P1", "9000000011", "Nagpur", 60.0, null));
         applicationRepository.save(new HostelApplication("HSA-M-02", "Bhavesh OpenMid", "bhavesh@ex.com", "9000000002", "ENM02", "Computer", 1, "MALE", "OPEN", 88.0, "P2", "9000000012", "Bhandara", 40.0, null));
@@ -291,6 +294,46 @@ class HostelAdmissionTest {
 
         org.junit.jupiter.api.Assertions.assertFalse(publicJson.contains("9000000001"));
         org.junit.jupiter.api.Assertions.assertFalse(publicJson.contains("aarav@ex.com"));
+
+        // 7. Verify provisional room & floor allotted on merit generation and student can log in with auto-generated username & password upon admission
+        HostelApplication darshanAfterMerit = applicationRepository.findByApplicationNumber("HSA-M-04").orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNotNull(darshanAfterMerit.getAllocatedRoom());
+        Room darshanProvisionalRoom = darshanAfterMerit.getAllocatedRoom();
+
+        mockMvc.perform(get("/api/admissions/status/" + darshanAfterMerit.getApplicationNumber()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("SELECTED")))
+                .andExpect(jsonPath("$.allocatedRoomNumber", is(darshanProvisionalRoom.getRoomNumber())))
+                .andExpect(jsonPath("$.allocatedRoomFloor", is(darshanProvisionalRoom.getFloor())));
+
+        HostelApplicationAdmitDto autoCredsAdmit = new HostelApplicationAdmitDto(
+                darshanProvisionalRoom.getId(),
+                LocalDate.now(),
+                null
+        );
+        String admitResponseJson = mockMvc.perform(post("/api/admin/admissions/" + darshanAfterMerit.getId() + "/admit")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(autoCredsAdmit)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("ADMITTED")))
+                .andExpect(jsonPath("$.allocatedRoomNumber", is(darshanProvisionalRoom.getRoomNumber())))
+                .andExpect(jsonPath("$.allocatedRoomFloor", is(darshanProvisionalRoom.getFloor())))
+                .andExpect(jsonPath("$.generatedUsername", not(emptyOrNullString())))
+                .andExpect(jsonPath("$.generatedPassword", startsWith("GPS@")))
+                .andReturn().getResponse().getContentAsString();
+
+        HostelApplicationResponseDto admittedDto = objectMapper.readValue(admitResponseJson, HostelApplicationResponseDto.class);
+
+        // Login with the auto-generated username + password
+        LoginRequestDto studentLogin = new LoginRequestDto(admittedDto.generatedUsername(), admittedDto.generatedPassword());
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(studentLogin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", not(emptyOrNullString())))
+                .andExpect(jsonPath("$.user.username", is(admittedDto.generatedUsername())))
+                .andExpect(jsonPath("$.user.role", is("STUDENT")));
     }
 
     @Test

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -36,6 +37,7 @@ public class HostelApplicationService {
     private final RoomRepository roomRepository;
     private final RoomAllocationRepository roomAllocationRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CredentialEmailService credentialEmailService;
 
     public HostelApplicationService(
             HostelApplicationRepository applicationRepository,
@@ -45,7 +47,8 @@ public class HostelApplicationService {
             UserRepository userRepository,
             RoomRepository roomRepository,
             RoomAllocationRepository roomAllocationRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            CredentialEmailService credentialEmailService) {
         this.applicationRepository = applicationRepository;
         this.cycleConfigRepository = cycleConfigRepository;
         this.hostelRepository = hostelRepository;
@@ -54,6 +57,7 @@ public class HostelApplicationService {
         this.roomRepository = roomRepository;
         this.roomAllocationRepository = roomAllocationRepository;
         this.passwordEncoder = passwordEncoder;
+        this.credentialEmailService = credentialEmailService;
     }
 
     /**
@@ -139,6 +143,7 @@ public class HostelApplicationService {
                 application.getRejectionReason(),
                 application.getAllocatedHostel() != null ? application.getAllocatedHostel().getName() : null,
                 application.getAllocatedRoom() != null ? application.getAllocatedRoom().getRoomNumber() : null,
+                application.getAllocatedRoom() != null ? application.getAllocatedRoom().getFloor() : null,
                 application.getAppliedAt(),
                 application.getReviewedAt(),
                 application.getMeritRank(),
@@ -194,6 +199,8 @@ public class HostelApplicationService {
         if (dto.status() == ApplicationStatus.REJECTED) {
             app.setRejectionReason(StringUtils.hasText(dto.rejectionReason()) ? dto.rejectionReason().trim() : "Not selected on merit criteria");
             app.setAllottedQuota("NOT SELECTED");
+            app.setAllocatedHostel(null);
+            app.setAllocatedRoom(null);
         } else {
             app.setRejectionReason(null);
             if (dto.status() == ApplicationStatus.SELECTED && !StringUtils.hasText(app.getAllottedQuota())) {
@@ -250,13 +257,13 @@ public class HostelApplicationService {
 
         String enrollment = app.getEnrollmentNumber().trim().toUpperCase();
         String email = app.getEmail().trim().toLowerCase();
+        String rawPassword = StringUtils.hasText(dto.defaultPassword())
+                ? dto.defaultPassword().trim()
+                : generateReadablePassword();
 
         Student student = studentRepository.findByEnrollmentNumber(enrollment)
                 .orElseGet(() -> {
-                    User user = userRepository.findByEmail(email).orElseGet(() -> {
-                        String rawPassword = StringUtils.hasText(dto.defaultPassword())
-                                ? dto.defaultPassword().trim()
-                                : "StudentPass123!";
+                    User user = userRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
                         User newUser = new User(
                                 app.getFullName().trim(),
                                 email,
@@ -264,12 +271,24 @@ public class HostelApplicationService {
                                 Role.STUDENT,
                                 true
                         );
+                        newUser.setUsername(generateUniqueUsername(app));
                         return userRepository.save(newUser);
                     });
 
+                    boolean changed = false;
+                    if (!StringUtils.hasText(user.getUsername())) {
+                        user.setUsername(generateUniqueUsername(app));
+                        changed = true;
+                    }
                     if (!user.isActive()) {
                         user.setActive(true);
-                        userRepository.save(user);
+                        changed = true;
+                    }
+                    // Ensure newly admitted student's portal credentials match the emailed password
+                    user.setPasswordHash(passwordEncoder.encode(rawPassword));
+                    changed = true;
+                    if (changed) {
+                        user = userRepository.save(user);
                     }
 
                     Student newStudent = new Student(
@@ -282,10 +301,27 @@ public class HostelApplicationService {
                     return studentRepository.save(newStudent);
                 });
 
+        User linkedUser = student.getUser();
         if (roomAllocationRepository.existsByStudentIdAndStatus(student.getId(), AllocationStatus.ACTIVE)) {
             throw new InvalidOperationException("Student " + student.getEnrollmentNumber() +
                     " already has an active room allocation");
         }
+
+        boolean userChanged = false;
+        if (!StringUtils.hasText(linkedUser.getUsername())) {
+            linkedUser.setUsername(generateUniqueUsername(app));
+            userChanged = true;
+        }
+        if (!linkedUser.isActive()) {
+            linkedUser.setActive(true);
+            userChanged = true;
+        }
+        linkedUser.setPasswordHash(passwordEncoder.encode(rawPassword));
+        userChanged = true;
+        if (userChanged) {
+            userRepository.save(linkedUser);
+        }
+        String assignedUsername = linkedUser.getUsername();
 
         LocalDate allocDate = (dto.allocationDate() != null) ? dto.allocationDate() : LocalDate.now();
         RoomAllocation allocation = new RoomAllocation(
@@ -305,7 +341,20 @@ public class HostelApplicationService {
         app.setReviewedAt(LocalDateTime.now());
 
         HostelApplication saved = applicationRepository.save(app);
-        return mapToResponseDto(saved);
+
+        CredentialEmailService.EmailDispatchResult emailResult = credentialEmailService.sendAdmissionCredentials(
+                email,
+                app.getFullName().trim(),
+                app.getApplicationNumber(),
+                enrollment,
+                hostel.getName(),
+                room.getFloor(),
+                room.getRoomNumber(),
+                assignedUsername,
+                rawPassword
+        );
+
+        return mapToResponseDto(saved, assignedUsername, rawPassword, emailResult.sent(), emailResult.message());
     }
 
     /**
@@ -438,8 +487,8 @@ public class HostelApplicationService {
         LocalDateTime now = LocalDateTime.now();
         String roundLabel = "AY " + config.getAcademicYear() + " Merit List";
 
-        BlockMeritOutcome boysOutcome = allocateBlockByMeritAndQuota(boysPool, boysTarget, config, reviewerUsername, now, roundLabel);
-        BlockMeritOutcome girlsOutcome = allocateBlockByMeritAndQuota(girlsPool, girlsTarget, config, reviewerUsername, now, roundLabel);
+        BlockMeritOutcome boysOutcome = allocateBlockByMeritAndQuota(boysPool, boysTarget, HostelType.BOYS, config, reviewerUsername, now, roundLabel);
+        BlockMeritOutcome girlsOutcome = allocateBlockByMeritAndQuota(girlsPool, girlsTarget, HostelType.GIRLS, config, reviewerUsername, now, roundLabel);
 
         List<HostelApplication> updated = new ArrayList<>();
         updated.addAll(boysOutcome.updatedApps());
@@ -557,7 +606,8 @@ public class HostelApplicationService {
                         a.getAllottedQuota(),
                         a.getStatus(),
                         a.getAllocatedHostel() != null ? a.getAllocatedHostel().getName() : null,
-                        a.getAllocatedRoom() != null ? a.getAllocatedRoom().getRoomNumber() : null
+                        a.getAllocatedRoom() != null ? a.getAllocatedRoom().getRoomNumber() : null,
+                        a.getAllocatedRoom() != null ? a.getAllocatedRoom().getFloor() : null
                 ))
                 .toList();
 
@@ -605,6 +655,7 @@ public class HostelApplicationService {
     private BlockMeritOutcome allocateBlockByMeritAndQuota(
             List<HostelApplication> sortedCandidates,
             int targetSeats,
+            HostelType blockType,
             AdmissionCycleConfig config,
             String reviewerUsername,
             LocalDateTime now,
@@ -612,6 +663,27 @@ public class HostelApplicationService {
 
         if (sortedCandidates.isEmpty()) {
             return new BlockMeritOutcome(List.of(), 0, 0);
+        }
+
+        // Prepare live vacant room inventory ordered by Hostel, Floor, Room Number
+        List<Long> hostelIds = hostelRepository.findByHostelTypeAndActiveTrue(blockType)
+                .stream().map(Hostel::getId).toList();
+        List<Room> candidateRooms = hostelIds.isEmpty()
+                ? List.of()
+                : roomRepository.findByHostelIdInOrderByHostelIdAscFloorAscRoomNumberAsc(hostelIds);
+        Map<Long, Integer> remainingBedsByRoom = new LinkedHashMap<>();
+        for (Room room : candidateRooms) {
+            long activeOccupied = roomAllocationRepository.countByRoomIdAndStatus(room.getId(), AllocationStatus.ACTIVE);
+            int free = Math.max(0, room.getCapacity() - (int) activeOccupied);
+            if (free > 0) {
+                remainingBedsByRoom.put(room.getId(), free);
+            }
+        }
+
+        // Clear any prior provisional allotments on candidates in this pool before re-ranking
+        for (HostelApplication c : sortedCandidates) {
+            c.setAllocatedHostel(null);
+            c.setAllocatedRoom(null);
         }
 
         int seatsToFill = Math.max(0, Math.min(targetSeats, sortedCandidates.size()));
@@ -667,7 +739,18 @@ public class HostelApplicationService {
             winner.setRejectionReason(null);
             winner.setReviewedBy(reviewerUsername);
             winner.setReviewedAt(now);
-            winner.setRemarks("Auto-shortlisted under " + winner.getAllottedQuota() + " (Rank #" + winner.getMeritRank() + ")");
+
+            Room provisionalRoom = pickNextAvailableRoom(candidateRooms, remainingBedsByRoom);
+            if (provisionalRoom != null) {
+                winner.setAllocatedHostel(provisionalRoom.getHostel());
+                winner.setAllocatedRoom(provisionalRoom);
+                winner.setRemarks("Auto-shortlisted under " + winner.getAllottedQuota()
+                        + " (Rank #" + winner.getMeritRank() + ") • Provisional Room: "
+                        + provisionalRoom.getHostel().getName() + " Floor " + provisionalRoom.getFloor()
+                        + " Room " + provisionalRoom.getRoomNumber());
+            } else {
+                winner.setRemarks("Auto-shortlisted under " + winner.getAllottedQuota() + " (Rank #" + winner.getMeritRank() + ")");
+            }
             updated.add(winner);
         }
 
@@ -773,7 +856,63 @@ public class HostelApplicationService {
         return "HSA-2026-" + System.currentTimeMillis() % 100000;
     }
 
+    private Room pickNextAvailableRoom(List<Room> rooms, Map<Long, Integer> remainingBedsByRoom) {
+        for (Room room : rooms) {
+            Integer free = remainingBedsByRoom.get(room.getId());
+            if (free != null && free > 0) {
+                remainingBedsByRoom.put(room.getId(), free - 1);
+                return room;
+            }
+        }
+        return null;
+    }
+
+    private String generateUniqueUsername(HostelApplication app) {
+        String firstNamePart = app.getFullName().trim().toLowerCase().replaceAll("[^a-z0-9]", "");
+        if (firstNamePart.length() > 10) {
+            firstNamePart = firstNamePart.substring(0, 10);
+        }
+        if (firstNamePart.isEmpty()) {
+            firstNamePart = "student";
+        }
+        String appNo = app.getApplicationNumber() != null ? app.getApplicationNumber().replaceAll("[^A-Za-z0-9]", "") : "";
+        String suffix = appNo.length() >= 4
+                ? appNo.substring(appNo.length() - 4).toLowerCase()
+                : String.valueOf(1000 + new SecureRandom().nextInt(9000));
+
+        String baseCandidate = firstNamePart + "." + suffix;
+        if (!userRepository.existsByUsernameIgnoreCase(baseCandidate)) {
+            return baseCandidate;
+        }
+        for (int i = 1; i <= 50; i++) {
+            String candidate = firstNamePart + "." + suffix + i;
+            if (!userRepository.existsByUsernameIgnoreCase(candidate)) {
+                return candidate;
+            }
+        }
+        return "hs." + (System.currentTimeMillis() % 1000000);
+    }
+
+    private String generateReadablePassword() {
+        String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        SecureRandom rng = new SecureRandom();
+        StringBuilder sb = new StringBuilder("GPS@");
+        for (int i = 0; i < 6; i++) {
+            sb.append(chars.charAt(rng.nextInt(chars.length())));
+        }
+        return sb.toString();
+    }
+
     public HostelApplicationResponseDto mapToResponseDto(HostelApplication app) {
+        return mapToResponseDto(app, null, null, null, null);
+    }
+
+    public HostelApplicationResponseDto mapToResponseDto(
+            HostelApplication app,
+            String generatedUsername,
+            String generatedPassword,
+            Boolean credentialEmailSent,
+            String credentialEmailMessage) {
         return new HostelApplicationResponseDto(
                 app.getId(),
                 app.getApplicationNumber(),
@@ -797,13 +936,18 @@ public class HostelApplicationService {
                 app.getAllocatedHostel() != null ? app.getAllocatedHostel().getName() : null,
                 app.getAllocatedRoom() != null ? app.getAllocatedRoom().getId() : null,
                 app.getAllocatedRoom() != null ? app.getAllocatedRoom().getRoomNumber() : null,
+                app.getAllocatedRoom() != null ? app.getAllocatedRoom().getFloor() : null,
                 app.getStudent() != null ? app.getStudent().getId() : null,
                 app.getAppliedAt(),
                 app.getReviewedAt(),
                 app.getReviewedBy(),
                 app.getMeritRank(),
                 app.getAllottedQuota(),
-                app.getMeritRound()
+                app.getMeritRound(),
+                generatedUsername,
+                generatedPassword,
+                credentialEmailSent,
+                credentialEmailMessage
         );
     }
 }

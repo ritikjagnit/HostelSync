@@ -34,6 +34,10 @@ public class User {
     @Column(name = "email", nullable = false, unique = true, length = 150)
     private String email;
 
+    @Size(max = 80, message = "Username cannot exceed 80 characters")
+    @Column(name = "username", unique = true, length = 80)
+    private String username;
+
     @NotBlank(message = "Password hash is required")
     @Size(max = 255, message = "Password hash cannot exceed 255 characters")
     @JsonIgnore
@@ -91,6 +95,14 @@ public class User {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     public String getPasswordHash() {

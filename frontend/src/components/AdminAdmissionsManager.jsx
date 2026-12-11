@@ -54,7 +54,30 @@ export default function AdminAdmissionsManager({
   const [targetRoomId, setTargetRoomId] = useState('');
   const [availableRooms, setAvailableRooms] = useState([]);
   const [loadingRooms, setLoadingRooms] = useState(false);
-  const [defaultPassword, setDefaultPassword] = useState('StudentPass123!');
+  const [defaultPassword, setDefaultPassword] = useState('');
+  const [slipVerified, setSlipVerified] = useState(true);
+
+  // Slip Verification & Post-Admission Auto-Credential Receipt state
+  const [slipTrackId, setSlipTrackId] = useState('');
+  const [slipLookupLoading, setSlipLookupLoading] = useState(false);
+  const [admittedReceipt, setAdmittedReceipt] = useState(null);
+  const [copiedField, setCopiedField] = useState('');
+
+  const formatFloorLabel = (floor) => {
+    if (floor === null || floor === undefined) return 'Assigned Floor';
+    if (floor === 0) return 'Ground Floor';
+    if (floor === 1) return '1st Floor';
+    if (floor === 2) return '2nd Floor';
+    if (floor === 3) return '3rd Floor';
+    return `${floor}th Floor`;
+  };
+
+  const handleCopyText = (key, value) => {
+    if (!value) return;
+    navigator.clipboard?.writeText(value).catch(() => {});
+    setCopiedField(key);
+    setTimeout(() => setCopiedField(''), 1800);
+  };
 
   // Yearly Intake Cycle & Automated Merit Engine State
   const [cycleSummary, setCycleSummary] = useState(null);
@@ -161,7 +184,7 @@ export default function AdminAdmissionsManager({
   }, [authFetch, apiPrefix, filterStatus, filterGender, filterCourse, searchQuery, loadStats, loadCycleSummary]);
 
   // Fetch Available Rooms for Admission Modal
-  const loadAvailableRooms = useCallback((hostelId) => {
+  const loadAvailableRooms = useCallback((hostelId, preferredRoomId = '') => {
     if (!hostelId) {
       setAvailableRooms([]);
       return;
@@ -174,7 +197,9 @@ export default function AdminAdmissionsManager({
       })
       .then((rooms) => {
         setAvailableRooms(rooms);
-        if (rooms.length > 0) {
+        if (preferredRoomId && rooms.some((r) => String(r.id) === String(preferredRoomId))) {
+          setTargetRoomId(String(preferredRoomId));
+        } else if (rooms.length > 0) {
           setTargetRoomId(String(rooms[0].id));
         } else {
           setTargetRoomId('');
@@ -190,29 +215,83 @@ export default function AdminAdmissionsManager({
       });
   }, [authFetch]);
 
-  // Open Admit Modal
+  // Open Admit Modal (pre-fills provisionally allotted Hostel & Room from Merit List if available)
   const handleOpenAdmitModal = (app) => {
     clearFeedback();
     setAdmitApp(app);
+    setSlipVerified(true);
 
-    // Auto-select hostel based on student gender
     const expectedType = app.gender === 'MALE' ? 'BOYS' : 'GIRLS';
-    const matchingHostel = hostels.find((h) => h.hostelType === expectedType && h.active) || hostels[0];
+    const matchingHostel =
+      (app.allocatedHostelId && hostels.find((h) => String(h.id) === String(app.allocatedHostelId) && h.active)) ||
+      hostels.find((h) => h.hostelType === expectedType && h.active) ||
+      hostels[0];
 
     const hId = matchingHostel ? String(matchingHostel.id) : '';
+    const preferredRoomId = app.allocatedRoomId ? String(app.allocatedRoomId) : '';
     setTargetHostelId(hId);
-    setDefaultPassword('StudentPass123!');
+    setDefaultPassword('');
 
     if (hId) {
-      loadAvailableRooms(hId);
+      loadAvailableRooms(hId, preferredRoomId);
     }
   };
 
-  // Submit Admission (Allocate Room)
+  // Verify student's physical Track ID slip & jump directly to registration confirmation
+  const handleVerifySlipLookup = async (e) => {
+    e.preventDefault();
+    const clean = slipTrackId.trim();
+    if (!clean) {
+      setFeedbackError('Please enter the Track ID / Application Number printed on the student slip.');
+      return;
+    }
+
+    setSlipLookupLoading(true);
+    clearFeedback();
+    try {
+      const res = await authFetch(`${apiPrefix}?search=${encodeURIComponent(clean)}`);
+      const list = await res.json();
+      if (!res.ok) throw new Error(list.message || 'Unable to search Track ID');
+
+      const exact =
+        list.find((item) => item.applicationNumber?.toLowerCase() === clean.toLowerCase()) ||
+        list.find((item) => item.enrollmentNumber?.toLowerCase() === clean.toLowerCase()) ||
+        list[0];
+
+      if (!exact) {
+        throw new Error(`No application found matching Track ID or Enrollment "${clean}".`);
+      }
+
+      if (exact.status === 'ADMITTED') {
+        setFeedbackSuccess(
+          `${exact.fullName} (${exact.applicationNumber}) is already ADMITTED to ${exact.allocatedHostelName || 'Hostel'} (${formatFloorLabel(exact.allocatedRoomFloor)} • Room ${exact.allocatedRoomNumber}).`
+        );
+        setReviewApp(exact);
+        return;
+      }
+
+      if (exact.status === 'REJECTED') {
+        throw new Error(`Application ${exact.applicationNumber} (${exact.fullName}) is marked REJECTED.`);
+      }
+
+      setSlipTrackId('');
+      handleOpenAdmitModal(exact);
+    } catch (err) {
+      setFeedbackError(err.message || 'Track ID slip verification failed.');
+    } finally {
+      setSlipLookupLoading(false);
+    }
+  };
+
+  // Submit Admission (Allocate Room, Register Student, Auto-Generate & Email Credentials)
   const handleSubmitAdmission = async (e) => {
     e.preventDefault();
     if (!admitApp || !targetRoomId) {
       setFeedbackError('Please select a valid vacant room to finalize hostel admission.');
+      return;
+    }
+    if (!slipVerified) {
+      setFeedbackError('Please confirm verification of the candidate Track ID Reporting Slip & documents.');
       return;
     }
 
@@ -225,7 +304,7 @@ export default function AdminAdmissionsManager({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           roomId: parseInt(targetRoomId, 10),
-          defaultPassword: defaultPassword.trim() || 'StudentPass123!'
+          defaultPassword: defaultPassword.trim() || null
         })
       });
 
@@ -235,11 +314,13 @@ export default function AdminAdmissionsManager({
       }
 
       setFeedbackSuccess(
-        `Success! Student ${data.fullName} (${data.enrollmentNumber}) has been officially ADMITTED to ${data.allocatedHostelName}, Room ${data.allocatedRoomNumber}. Student portal account is active!`
+        `Registered & Admitted! ${data.fullName} allotted ${data.allocatedHostelName}, ${formatFloorLabel(data.allocatedRoomFloor)}, Room ${data.allocatedRoomNumber}. Username: ${data.generatedUsername || data.email}.`
       );
       setAdmitApp(null);
+      setAdmittedReceipt(data);
       loadStats();
       loadApplications();
+      loadCycleSummary();
     } catch (err) {
       setFeedbackError(err.message || 'Error admitting student.');
     } finally {
@@ -425,7 +506,7 @@ export default function AdminAdmissionsManager({
       'Distance (km)',
       'Allotted Quota',
       'Status',
-      'Allotted Room'
+      'Allotted Hostel / Floor / Room'
     ];
     const rows = applications.map((a) => [
       a.meritRank != null ? `#${a.meritRank}` : '-',
@@ -442,7 +523,9 @@ export default function AdminAdmissionsManager({
       a.distanceFromCollege,
       a.allottedQuota || '-',
       a.status,
-      a.allocatedRoomNumber ? `${a.allocatedHostelName || ''} Rm ${a.allocatedRoomNumber}` : '-'
+      a.allocatedRoomNumber
+        ? `${a.allocatedHostelName || ''} (${formatFloorLabel(a.allocatedRoomFloor)}, Rm ${a.allocatedRoomNumber})`
+        : '-'
     ]);
     return { headers, rows };
   };
@@ -645,6 +728,26 @@ export default function AdminAdmissionsManager({
         </div>
       </div>
 
+      {/* Reporting Slip Verification Desk */}
+      <form onSubmit={handleVerifySlipLookup} className="adm-slip-desk-card">
+        <div className="adm-slip-desk-info">
+          <span className="adm-slip-desk-badge">PHYSICAL REPORTING DESK</span>
+          <h4>Verify Student Track ID Slip &amp; Complete Registration</h4>
+          <p>Enter the Track ID from the student&apos;s printed Merit Reporting Slip to verify documents, confirm room allotment, and auto-send Student Portal login credentials.</p>
+        </div>
+        <div className="adm-slip-desk-form">
+          <input
+            type="text"
+            placeholder="Enter Track ID / App No (e.g. HSA-2026-7604)"
+            value={slipTrackId}
+            onChange={(e) => setSlipTrackId(e.target.value)}
+          />
+          <button type="submit" className="adm-btn adm-btn-primary" disabled={slipLookupLoading}>
+            {slipLookupLoading ? 'Searching...' : 'Verify Slip & Register Student'}
+          </button>
+        </div>
+      </form>
+
       {/* Filter & Search Bar */}
       <div className="adm-mgr-filters-card">
         <div className="adm-mgr-filter-group">
@@ -800,6 +903,11 @@ export default function AdminAdmissionsManager({
                         {app.status === 'PENDING' && '⏳ PENDING'}
                         {app.status === 'REJECTED' && '✕ REJECTED'}
                       </span>
+                      {app.allocatedRoomNumber && (
+                        <div className="adm-room-mini-tag">
+                          {formatFloorLabel(app.allocatedRoomFloor)} &bull; Rm {app.allocatedRoomNumber}
+                        </div>
+                      )}
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="adm-action-btn-group">
@@ -845,22 +953,22 @@ export default function AdminAdmissionsManager({
                           </>
                         )}
 
-                        {/* If SELECTED or PENDING: Admit to Room */}
+                        {/* If SELECTED or PENDING: Confirm Slip & Register / Admit */}
                         {(app.status === 'SELECTED' || app.status === 'PENDING') && (
                           <button
                             type="button"
                             className="adm-action-btn admit"
-                            title="Admit Student & Allocate Room"
+                            title="Verify Track ID Slip, Confirm Room & Generate Login Credentials"
                             onClick={() => handleOpenAdmitModal(app)}
                           >
-                            &#128716; Admit
+                            {app.status === 'SELECTED' ? 'Confirm Slip & Admit' : 'Admit'}
                           </button>
                         )}
 
                         {/* If ADMITTED: Room Badge */}
                         {app.status === 'ADMITTED' && (
-                          <span className="adm-admitted-label" title={`Room ${app.allocatedRoomNumber}`}>
-                            Room {app.allocatedRoomNumber}
+                          <span className="adm-admitted-label" title={`${formatFloorLabel(app.allocatedRoomFloor)} • Room ${app.allocatedRoomNumber}`}>
+                            {formatFloorLabel(app.allocatedRoomFloor)} &bull; Rm {app.allocatedRoomNumber}
                           </span>
                         )}
                       </div>
@@ -947,8 +1055,15 @@ export default function AdminAdmissionsManager({
                 <div className="adm-admitted-box">
                   <h4>Official Admission Record</h4>
                   <p><strong>Hostel:</strong> {reviewApp.allocatedHostelName}</p>
-                  <p><strong>Allocated Room:</strong> Room {reviewApp.allocatedRoomNumber}</p>
+                  <p><strong>Floor &amp; Room:</strong> {formatFloorLabel(reviewApp.allocatedRoomFloor)} &bull; Room {reviewApp.allocatedRoomNumber}</p>
                   <p><strong>Admitted By:</strong> {reviewApp.reviewedBy}</p>
+                </div>
+              )}
+
+              {reviewApp.status === 'SELECTED' && reviewApp.allocatedRoomNumber && (
+                <div className="adm-provisional-banner" style={{ marginTop: '1rem' }}>
+                  <strong>Merit List Provisional Room Allotment:</strong>{' '}
+                  {reviewApp.allocatedHostelName} &bull; {formatFloorLabel(reviewApp.allocatedRoomFloor)} &bull; Room {reviewApp.allocatedRoomNumber}
                 </div>
               )}
 
@@ -1047,26 +1162,34 @@ export default function AdminAdmissionsManager({
         </div>
       )}
 
-      {/* MODAL 3: FINAL ADMIT TO ROOM */}
+      {/* MODAL 3: VERIFY REPORTING SLIP, CONFIRM ROOM & AUTO-GENERATE CREDENTIALS */}
       {admitApp && (
         <div className="adm-modal-backdrop" onClick={() => setAdmitApp(null)}>
-          <div className="adm-modal-card" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
+          <div className="adm-modal-card" style={{ maxWidth: 660 }} onClick={(e) => e.stopPropagation()}>
             <div className="adm-modal-header">
               <div className="adm-header-badge">
                 <span className="adm-flag-strip"></span>
-                <span>OFFICIAL ROOM ALLOCATION &amp; ADMISSION</span>
+                <span>VERIFY REPORTING SLIP &bull; TRACK ID: {admitApp.applicationNumber}</span>
               </div>
               <button className="adm-close-btn" onClick={() => setAdmitApp(null)}>&times;</button>
-              <h2 className="adm-title">&#128716; Admit Student to Hostel</h2>
+              <h2 className="adm-title">Confirm Final Hostel Admission &amp; Register Account</h2>
               <p className="adm-subtitle">
                 {admitApp.fullName} ({admitApp.enrollmentNumber}) &bull; {admitApp.gender === 'MALE' ? 'Male (Boys Hostel)' : 'Female (Girls Hostel)'}
               </p>
             </div>
 
             <form onSubmit={handleSubmitAdmission} className="adm-modal-body">
+              {admitApp.allocatedRoomNumber && (
+                <div className="adm-provisional-banner">
+                  <strong>Merit List Provisional Room Allotment:</strong>{' '}
+                  {admitApp.allocatedHostelName || 'Assigned Hostel'} &bull;{' '}
+                  {formatFloorLabel(admitApp.allocatedRoomFloor)} &bull; Room {admitApp.allocatedRoomNumber}
+                </div>
+              )}
+
               <div className="adm-form-row">
                 <div className="adm-form-group">
-                  <label htmlFor="admit-hostel">Select Hostel Block *</label>
+                  <label htmlFor="admit-hostel">Confirmed Hostel Block *</label>
                   <select
                     id="admit-hostel"
                     value={targetHostelId}
@@ -1088,7 +1211,7 @@ export default function AdminAdmissionsManager({
                 </div>
 
                 <div className="adm-form-group">
-                  <label htmlFor="admit-room">Assign Vacant Room *</label>
+                  <label htmlFor="admit-room">Confirm Floor &amp; Room *</label>
                   {loadingRooms ? (
                     <div style={{ padding: '0.6rem', color: '#64748b', fontSize: '0.85rem' }}>
                       <span className="adm-spinner" style={{ width: 14, height: 14, borderColor: '#94a3b8', borderTopColor: '#0a2540' }}></span> Loading rooms...
@@ -1106,7 +1229,7 @@ export default function AdminAdmissionsManager({
                     >
                       {availableRooms.map((r) => (
                         <option key={r.id} value={r.id}>
-                          Room {r.roomNumber} (Floor {r.floor} • Capacity: {r.currentOccupancy || 0}/{r.capacity} beds)
+                          Room {r.roomNumber} ({formatFloorLabel(r.floor)} &bull; {r.currentOccupancy || 0}/{r.capacity} beds)
                         </option>
                       ))}
                     </select>
@@ -1114,26 +1237,39 @@ export default function AdminAdmissionsManager({
                 </div>
               </div>
 
-              <div className="adm-form-group">
-                <label htmlFor="admit-password">Student Portal Login Default Password</label>
+              <label className="adm-slip-verify-check">
+                <input
+                  type="checkbox"
+                  checked={slipVerified}
+                  onChange={(e) => setSlipVerified(e.target.checked)}
+                />
+                <span>
+                  I confirm that <strong>{admitApp.fullName}</strong> reported in person with Track ID Reporting Slip <strong>{admitApp.applicationNumber}</strong> and original documents.
+                </span>
+              </label>
+
+              <div className="adm-form-group" style={{ marginTop: '0.85rem' }}>
+                <label htmlFor="admit-password">
+                  Custom Password Override (Optional — leave blank to auto-generate)
+                </label>
                 <input
                   type="text"
                   id="admit-password"
                   value={defaultPassword}
                   onChange={(e) => setDefaultPassword(e.target.value)}
-                  placeholder="StudentPass123!"
+                  placeholder="Leave blank to auto-generate secure password (recommended)"
                 />
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                  Student can sign in to the Student Portal with email <strong>{admitApp.email}</strong> using this password.
+                <span style={{ fontSize: '0.76rem', color: '#475569' }}>
+                  System automatically creates a unique <strong>Student Username</strong> &amp; Password and sends login credentials to <strong>{admitApp.email}</strong>.
                 </span>
               </div>
 
-              <div className="adm-receipt-instructions" style={{ marginTop: '1.25rem' }}>
-                <h4>Admission Actions Automated by HostelSync:</h4>
+              <div className="adm-receipt-instructions" style={{ marginTop: '1rem' }}>
+                <h4>Automated Final Registration Actions:</h4>
                 <ol>
-                  <li>Creates or links the official <strong>Student &amp; User Account</strong> with <code>ROLE_STUDENT</code>.</li>
-                  <li>Allocates a bed in the selected room with status <code>ACTIVE</code>.</li>
-                  <li>Marks the application status as <strong>ADMITTED</strong>.</li>
+                  <li>Confirms final bed &amp; room allocation (<code>ACTIVE</code>) on the verified floor and room.</li>
+                  <li>Generates unique <strong>Username</strong> + Password with <code>ROLE_STUDENT</code> access.</li>
+                  <li>Emails credentials to <strong>{admitApp.email}</strong> and displays an official login slip.</li>
                 </ol>
               </div>
 
@@ -1149,19 +1285,111 @@ export default function AdminAdmissionsManager({
                 <button
                   type="submit"
                   className="adm-btn adm-btn-primary"
-                  disabled={actionLoading || availableRooms.length === 0}
+                  disabled={actionLoading || availableRooms.length === 0 || !slipVerified}
                 >
                   {actionLoading ? (
                     <>
                       <span className="adm-spinner"></span>
-                      Admitting Student...
+                      Registering &amp; Sending Credentials...
                     </>
                   ) : (
-                    '&#10003; Confirm Admission & Allot Room'
+                    'Confirm Admission & Send Login Email'
                   )}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: ADMISSION CREDENTIALS & EMAIL DISPATCH RECEIPT */}
+      {admittedReceipt && (
+        <div className="adm-modal-backdrop" onClick={() => setAdmittedReceipt(null)}>
+          <div className="adm-modal-card adm-creds-printable" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
+            <div className="adm-modal-header">
+              <div className="adm-header-badge">
+                <span className="adm-flag-strip"></span>
+                <span>OFFICIAL ADMISSION REGISTERED &bull; {admittedReceipt.applicationNumber}</span>
+              </div>
+              <button className="adm-close-btn adm-no-print" onClick={() => setAdmittedReceipt(null)}>&times;</button>
+              <h2 className="adm-title">Student Account Activated &amp; Room Confirmed</h2>
+              <p className="adm-subtitle">
+                {admittedReceipt.fullName} ({admittedReceipt.enrollmentNumber})
+              </p>
+            </div>
+
+            <div className="adm-modal-body">
+              <div className={`adm-email-dispatch-banner ${admittedReceipt.credentialEmailSent ? 'sent' : 'logged'}`}>
+                <strong>{admittedReceipt.credentialEmailSent ? '✓ Email Sent to Inbox:' : 'ℹ Credential Dispatch Status:'}</strong>{' '}
+                {admittedReceipt.credentialEmailMessage}
+              </div>
+
+              <div className="adm-receipt-grid" style={{ marginTop: '0.9rem' }}>
+                <div className="adm-receipt-item">
+                  <span className="adm-label">Allocated Hostel:</span>
+                  <span className="adm-val">{admittedReceipt.allocatedHostelName}</span>
+                </div>
+                <div className="adm-receipt-item">
+                  <span className="adm-label">Floor &amp; Room Number:</span>
+                  <span className="adm-val">
+                    {formatFloorLabel(admittedReceipt.allocatedRoomFloor)} &bull; Room {admittedReceipt.allocatedRoomNumber}
+                  </span>
+                </div>
+                <div className="adm-receipt-item">
+                  <span className="adm-label">Student Email:</span>
+                  <span className="adm-val">{admittedReceipt.email}</span>
+                </div>
+                <div className="adm-receipt-item">
+                  <span className="adm-label">Merit Rank / Quota:</span>
+                  <span className="adm-val">
+                    {admittedReceipt.meritRank ? `#${admittedReceipt.meritRank} • ` : ''}
+                    {admittedReceipt.allottedQuota || 'CONFIRMED'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="adm-creds-box">
+                <div className="adm-creds-box-title">AUTO-GENERATED STUDENT PORTAL LOGIN CREDENTIALS</div>
+                <div className="adm-creds-row">
+                  <div>
+                    <span className="lbl">Login Username</span>
+                    <code>{admittedReceipt.generatedUsername}</code>
+                  </div>
+                  <button
+                    type="button"
+                    className="adm-copy-btn adm-no-print"
+                    onClick={() => handleCopyText('user', admittedReceipt.generatedUsername)}
+                  >
+                    {copiedField === 'user' ? 'Copied!' : 'Copy Username'}
+                  </button>
+                </div>
+                <div className="adm-creds-row">
+                  <div>
+                    <span className="lbl">Temporary Password</span>
+                    <code>{admittedReceipt.generatedPassword}</code>
+                  </div>
+                  <button
+                    type="button"
+                    className="adm-copy-btn adm-no-print"
+                    onClick={() => handleCopyText('pass', admittedReceipt.generatedPassword)}
+                  >
+                    {copiedField === 'pass' ? 'Copied!' : 'Copy Password'}
+                  </button>
+                </div>
+                <p className="adm-creds-hint">
+                  The student can immediately log in at <code>/login</code> using either <strong>{admittedReceipt.generatedUsername}</strong> or <strong>{admittedReceipt.email}</strong> along with this password.
+                </p>
+              </div>
+
+              <div className="adm-form-footer adm-no-print">
+                <button type="button" className="adm-btn adm-btn-secondary" onClick={() => window.print()}>
+                  Print Login Credential Slip
+                </button>
+                <button type="button" className="adm-btn adm-btn-primary" onClick={() => setAdmittedReceipt(null)}>
+                  Done
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

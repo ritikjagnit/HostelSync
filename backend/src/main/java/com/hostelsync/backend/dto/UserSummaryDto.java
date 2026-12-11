@@ -10,6 +10,7 @@ public record UserSummaryDto(
         Long id,
         String fullName,
         String email,
+        String username,
         Role role,
         boolean active
 ) {
@@ -18,6 +19,7 @@ public record UserSummaryDto(
                 user.getId(),
                 user.getFullName(),
                 user.getEmail(),
+                user.getUsername(),
                 user.getRole(),
                 user.isActive()
         );

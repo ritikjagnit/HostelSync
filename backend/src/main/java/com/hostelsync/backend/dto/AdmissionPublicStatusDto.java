@@ -20,6 +20,7 @@ public record AdmissionPublicStatusDto(
         String rejectionReason,
         String allocatedHostelName,
         String allocatedRoomNumber,
+        Integer allocatedRoomFloor,
         LocalDateTime appliedAt,
         LocalDateTime reviewedAt,
         Integer meritRank,

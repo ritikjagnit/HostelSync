@@ -23,7 +23,7 @@ export default function LoginPage() {
     setErrorMessage('');
 
     if (!email.trim() || !password) {
-      setErrorMessage('Please enter both your institutional email and password.');
+      setErrorMessage('Please enter both your username or institutional email and password.');
       return;
     }
 
@@ -151,18 +151,18 @@ export default function LoginPage() {
             <form onSubmit={handleSubmit} className="login-form" noValidate>
               <div className="form-group">
                 <label htmlFor="login-email" className="form-label">
-                  Institutional Email Address
+                  Username or Institutional Email
                 </label>
                 <div className="input-with-icon">
-                  <span className="input-icon" aria-hidden="true">&#9993;</span>
+                  <span className="input-icon" aria-hidden="true">&#128100;</span>
                   <input
                     id="login-email"
-                    type="email"
+                    type="text"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="e.g. admin@gpsakoli.ac.in"
+                    placeholder="e.g. ritik.7604 or student@gmail.com"
                     className="form-input with-left-icon"
-                    autoComplete="email"
+                    autoComplete="username"
                     required
                     disabled={loading}
                   />

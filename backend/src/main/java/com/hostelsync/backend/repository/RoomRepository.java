@@ -46,6 +46,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     java.util.List<Room> findByHostelIdInOrderByHostelIdAscRoomNumberAsc(java.util.Collection<Long> hostelIds);
 
+    java.util.List<Room> findByHostelIdInOrderByHostelIdAscFloorAscRoomNumberAsc(java.util.Collection<Long> hostelIds);
+
     @Query("SELECT COALESCE(SUM(r.capacity), 0) FROM Room r")
     long sumTotalCapacity();
 }

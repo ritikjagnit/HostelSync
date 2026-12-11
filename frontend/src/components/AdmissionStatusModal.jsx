@@ -62,6 +62,15 @@ export default function AdmissionStatusModal({ isOpen, onClose, initialQuery = '
 
   if (!isOpen) return null;
 
+  const formatFloorLabel = (floor) => {
+    if (floor === null || floor === undefined) return 'Assigned Floor';
+    if (floor === 0) return 'Ground Floor';
+    if (floor === 1) return '1st Floor';
+    if (floor === 2) return '2nd Floor';
+    if (floor === 3) return '3rd Floor';
+    return `${floor}th Floor`;
+  };
+
   const handleSearch = (e) => {
     e.preventDefault();
     fetchStatus(searchQuery);
@@ -98,9 +107,9 @@ export default function AdmissionStatusModal({ isOpen, onClose, initialQuery = '
 
         <div className="adm-modal-body">
           {/* Search Form */}
-          <form onSubmit={handleSearch} className="adm-track-search-form">
+          <form onSubmit={handleSearch} className="adm-track-search-form adm-no-print">
             <div className="adm-track-input-group">
-              <label htmlFor="track-query">Application Reference Number or Enrollment Number</label>
+              <label htmlFor="track-query">Application Track ID or Enrollment Number</label>
               <div className="adm-track-input-wrap">
                 <input
                   type="text"
@@ -121,17 +130,26 @@ export default function AdmissionStatusModal({ isOpen, onClose, initialQuery = '
           </form>
 
           {error && (
-            <div className="adm-alert-error" role="alert" style={{ marginTop: '1rem' }}>
+            <div className="adm-alert-error adm-no-print" role="alert" style={{ marginTop: '1rem' }}>
               <strong>Not Found:</strong> {error}
             </div>
           )}
 
           {/* Result Card */}
           {statusResult && (
-            <div className="adm-track-result-box" style={{ marginTop: '1.25rem' }}>
+            <div className="adm-track-result-box adm-slip-printable" style={{ marginTop: '1.25rem' }}>
+              <div className="adm-slip-print-banner">
+                <span>GOVERNMENT POLYTECHNIC SAKOLI &bull; DTE CODE: 04008</span>
+                <strong>
+                  {statusResult.status === 'ADMITTED'
+                    ? 'OFFICIAL HOSTEL ADMISSION & ROOM CONFIRMATION SLIP'
+                    : 'PROVISIONAL HOSTEL MERIT & REPORTING SLIP'}
+                </strong>
+              </div>
+
               <div className="adm-track-header">
                 <div>
-                  <span className="adm-label">APPLICATION NUMBER</span>
+                  <span className="adm-label">TRACK ID / APPLICATION NUMBER</span>
                   <div className="adm-app-number">{statusResult.applicationNumber}</div>
                 </div>
                 <div>{getStatusBadge(statusResult.status)}</div>
@@ -148,7 +166,7 @@ export default function AdmissionStatusModal({ isOpen, onClose, initialQuery = '
                 </div>
                 <div className="adm-receipt-item">
                   <span className="adm-label">Course / Branch:</span>
-                  <span className="adm-val">{statusResult.course}</span>
+                  <span className="adm-val">{statusResult.course} (Sem {statusResult.semester})</span>
                 </div>
                 <div className="adm-receipt-item">
                   <span className="adm-label">Hostel Category:</span>
@@ -179,23 +197,48 @@ export default function AdmissionStatusModal({ isOpen, onClose, initialQuery = '
               {/* Status Specific Advice Box */}
               {statusResult.status === 'ADMITTED' && (
                 <div className="adm-admitted-box">
-                  <h4>&#127881; Congratulations! You have been officially admitted.</h4>
+                  <h4>&#127881; Congratulations! Hostel Admission &amp; Room Confirmed</h4>
                   <div className="adm-allotment-details">
                     <p><strong>Allocated Hostel:</strong> {statusResult.allocatedHostelName || 'Hostel Block'}</p>
-                    <p><strong>Allocated Room:</strong> Room {statusResult.allocatedRoomNumber || 'Assigned'}</p>
+                    <p><strong>Floor:</strong> {formatFloorLabel(statusResult.allocatedRoomFloor)}</p>
+                    <p><strong>Room Number:</strong> Room {statusResult.allocatedRoomNumber || 'Assigned'}</p>
                   </div>
                   <p className="adm-note">
-                    Your student portal account has been activated. You can now login at the Student Portal using your registered email and default password.
+                    Your Student Portal login username &amp; password have been generated and dispatched to your registered email. Sign in at the Portal Login page using your Username or Email.
                   </p>
                 </div>
               )}
 
               {statusResult.status === 'SELECTED' && (
                 <div className="adm-selected-box">
-                  <h4>&#10003; You have been Shortlisted in the Merit List!</h4>
-                  <p>
-                    The Hostel In-Charge is currently assigning vacant rooms in {statusResult.gender === 'MALE' ? 'Sahyadri Boys Hostel' : 'Jijau Girls Hostel'}. Please report to the Rector Office (Dr. K. N. Potode) with original documents for final room key handover.
+                  <h4>&#10003; Merit Shortlisted — Provisional Room &amp; Floor Allotted</h4>
+                  {statusResult.allocatedRoomNumber ? (
+                    <div className="adm-provisional-room-card">
+                      <div>
+                        <span className="lbl">ALLOTTED HOSTEL</span>
+                        <strong>{statusResult.allocatedHostelName || (statusResult.gender === 'MALE' ? 'Sahyadri Boys Hostel' : 'Jijau Girls Hostel')}</strong>
+                      </div>
+                      <div>
+                        <span className="lbl">FLOOR</span>
+                        <strong>{formatFloorLabel(statusResult.allocatedRoomFloor)}</strong>
+                      </div>
+                      <div>
+                        <span className="lbl">ROOM NUMBER</span>
+                        <strong>Room {statusResult.allocatedRoomNumber}</strong>
+                      </div>
+                    </div>
+                  ) : (
+                    <p style={{ margin: '0.4rem 0', fontWeight: 600 }}>
+                      Block: {statusResult.gender === 'MALE' ? 'Sahyadri Boys Hostel' : 'Jijau Girls Hostel'} (Room assigned at office desk)
+                    </p>
+                  )}
+                  <p style={{ marginTop: '0.65rem', fontSize: '0.86rem' }}>
+                    <strong>Mandatory Next Step:</strong> Print this <strong>Track ID Reporting Slip ({statusResult.applicationNumber})</strong> and report to the Hostel Admin / Rector Office (GP Sakoli) with original documents. Once Admin confirms your admission slip, your auto-generated Student Portal <strong>Username &amp; Password</strong> will be sent to your email!
                   </p>
+                  <div className="adm-slip-office-box">
+                    <span><strong>Documents:</strong> DTE Allotment Letter, SSC Marksheet, Aadhaar Card, Caste Certificate (if applicable), 2 Passport Photos</span>
+                    <span><strong>Office Verification Stamp:</strong> _______________________ (Verified Track ID: {statusResult.applicationNumber})</span>
+                  </div>
                 </div>
               )}
 
@@ -217,7 +260,16 @@ export default function AdmissionStatusModal({ isOpen, onClose, initialQuery = '
             </div>
           )}
 
-          <div className="adm-form-footer">
+          <div className="adm-form-footer adm-no-print">
+            {statusResult && (statusResult.status === 'SELECTED' || statusResult.status === 'ADMITTED') && (
+              <button
+                type="button"
+                className="adm-btn adm-btn-primary"
+                onClick={() => window.print()}
+              >
+                &#128424; Print Track ID Reporting Slip
+              </button>
+            )}
             <button type="button" className="adm-btn adm-btn-secondary" onClick={onClose}>
               Close
             </button>

@@ -541,3 +541,83 @@
   color: #475569;
   margin-top: 0.5rem;
 }
+
+.adm-provisional-room-card {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  background: #ffffff;
+  border: 1.5px solid #93c5fd;
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  margin-top: 0.65rem;
+}
+.adm-provisional-room-card > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.adm-provisional-room-card .lbl {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #64748b;
+  letter-spacing: 0.05em;
+}
+.adm-provisional-room-card strong {
+  font-size: 0.98rem;
+  color: #0a2540;
+}
+
+.adm-slip-print-banner {
+  display: none;
+  border-bottom: 2px solid #0a2540;
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.85rem;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.adm-slip-print-banner span {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #1e40af;
+  letter-spacing: 0.06em;
+}
+.adm-slip-print-banner strong {
+  font-size: 1.05rem;
+  color: #0a2540;
+}
+
+.adm-slip-office-box {
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed #93c5fd;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: #334155;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .adm-slip-printable,
+  .adm-slip-printable * {
+    visibility: visible;
+  }
+  .adm-slip-printable {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: 2px solid #0a2540 !important;
+    box-shadow: none !important;
+  }
+  .adm-slip-print-banner {
+    display: flex !important;
+  }
+  .adm-no-print {
+    display: none !important;
+  }
+}

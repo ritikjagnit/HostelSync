@@ -274,6 +274,47 @@
 .pml-status.admitted { background: #dbeafe; color: #1e40af; }
 .pml-status.pending { background: #fef3c7; color: #92400e; }
 
+.pml-room-allot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  font-size: 0.78rem;
+  color: #0f172a;
+}
+.pml-room-allot strong {
+  color: #0a2540;
+  font-size: 0.78rem;
+}
+.pml-room-allot span {
+  display: inline-block;
+  width: fit-content;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  border-radius: 0.35rem;
+  padding: 0.1rem 0.45rem;
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+.pml-room-pending {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+.pml-slip-btn {
+  padding: 0.32rem 0.65rem;
+  border-radius: 0.45rem;
+  background: #0a2540;
+  color: #ffffff;
+  border: none;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pml-slip-btn:hover {
+  background: #1e3a8a;
+}
+
 .pml-state-box {
   text-align: center;
   padding: 2.75rem 1.5rem;

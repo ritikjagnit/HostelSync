@@ -644,3 +644,187 @@
 }
 .adm-quota-sum.valid { background: #ecfdf5; color: #065f46; }
 .adm-quota-sum.invalid { background: #fef2f2; color: #991b1b; }
+
+/* Physical Reporting Slip Verification Desk & Auto-Credential Receipt */
+.adm-slip-desk-card {
+  background: #ffffff;
+  border: 1.5px solid #bfdbfe;
+  border-radius: var(--radius-lg);
+  padding: 1.15rem 1.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 4px 14px -4px rgba(30, 64, 175, 0.12);
+}
+
+.adm-slip-desk-info {
+  flex: 1 1 320px;
+}
+
+.adm-slip-desk-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #1e40af;
+  background: #dbeafe;
+  padding: 0.16rem 0.55rem;
+  border-radius: 9999px;
+  margin-bottom: 0.3rem;
+}
+
+.adm-slip-desk-info h4 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.adm-slip-desk-info p {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.adm-slip-desk-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+}
+
+.adm-slip-desk-form input {
+  flex: 1 1 210px;
+  padding: 0.58rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.55rem;
+  font-size: 0.88rem;
+  font-family: ui-monospace, monospace;
+}
+
+.adm-room-mini-tag {
+  margin-top: 0.3rem;
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 0.14rem 0.45rem;
+  border-radius: 0.35rem;
+}
+
+.adm-provisional-banner {
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #1e3a8a;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.55rem;
+  font-size: 0.84rem;
+  margin-bottom: 1rem;
+}
+
+.adm-slip-verify-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+  padding: 0.7rem 0.85rem;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: 0.55rem;
+  font-size: 0.82rem;
+  color: #14532d;
+  cursor: pointer;
+}
+
+.adm-slip-verify-check input {
+  margin-top: 0.2rem;
+}
+
+.adm-email-dispatch-banner {
+  padding: 0.72rem 0.95rem;
+  border-radius: 0.55rem;
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+.adm-email-dispatch-banner.sent {
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+}
+.adm-email-dispatch-banner.logged {
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #1e3a8a;
+}
+
+.adm-creds-box {
+  margin-top: 1rem;
+  background: #0f172a;
+  color: #f8fafc;
+  border-radius: 0.75rem;
+  padding: 1rem 1.15rem;
+}
+
+.adm-creds-box-title {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: #93c5fd;
+  margin-bottom: 0.75rem;
+}
+
+.adm-creds-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.8rem;
+  margin-bottom: 0.55rem;
+}
+
+.adm-creds-row .lbl {
+  display: block;
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+.adm-creds-row code {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-family: ui-monospace, monospace;
+}
+
+.adm-copy-btn {
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.45rem;
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  background: rgba(37, 99, 235, 0.35);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.adm-copy-btn:hover {
+  background: rgba(37, 99, 235, 0.6);
+}
+
+.adm-creds-hint {
+  margin: 0.55rem 0 0;
+  font-size: 0.76rem;
+  color: #cbd5e1;
+}
+
+@media print {
+  .adm-no-print {
+    display: none !important;
+  }
+}

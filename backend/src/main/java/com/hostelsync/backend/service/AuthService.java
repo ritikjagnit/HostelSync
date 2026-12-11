@@ -36,7 +36,9 @@ public class AuthService {
      */
     @Transactional(readOnly = true)
     public AuthResponseDto login(LoginRequestDto loginRequest) {
-        User user = userRepository.findByEmail(loginRequest.email().trim())
+        String identifier = loginRequest.email().trim();
+        User user = userRepository.findByEmailIgnoreCase(identifier)
+                .or(() -> userRepository.findByUsernameIgnoreCase(identifier))
                 .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
         if (!user.isActive()) {

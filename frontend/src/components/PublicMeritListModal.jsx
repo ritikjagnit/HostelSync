@@ -36,6 +36,15 @@ export default function PublicMeritListModal({ isOpen, onClose, onTrackStatusCli
     };
   }, [isOpen]);
 
+  const formatFloorLabel = (floor) => {
+    if (floor === null || floor === undefined) return '';
+    if (floor === 0) return 'Ground Floor';
+    if (floor === 1) return '1st Floor';
+    if (floor === 2) return '2nd Floor';
+    if (floor === 3) return '3rd Floor';
+    return `${floor}th Floor`;
+  };
+
   if (!isOpen) return null;
 
   const entries = data?.entries || [];
@@ -189,7 +198,9 @@ export default function PublicMeritListModal({ isOpen, onClose, onTrackStatusCli
                         <th>Merit %</th>
                         <th>Distance</th>
                         <th>Allotted Quota</th>
+                        <th>Allotted Hostel / Floor / Room</th>
                         <th>Status</th>
+                        <th className="no-print">Reporting Slip</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -223,13 +234,44 @@ export default function PublicMeritListModal({ isOpen, onClose, onTrackStatusCli
                             </span>
                           </td>
                           <td>
+                            {row.allocatedRoomNumber ? (
+                              <div className="pml-room-allot">
+                                <strong>{row.allocatedHostelName || (row.gender === 'MALE' ? 'Sahyadri Boys Hostel' : 'Jijau Girls Hostel')}</strong>
+                                <span>
+                                  {formatFloorLabel(row.allocatedRoomFloor) ? `${formatFloorLabel(row.allocatedRoomFloor)} • ` : ''}
+                                  Room {row.allocatedRoomNumber}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="pml-room-pending">
+                                {row.status === 'PENDING' ? 'Waitlisted' : 'Office Desk Allotment'}
+                              </span>
+                            )}
+                          </td>
+                          <td>
                             <span className={`pml-status ${row.status.toLowerCase()}`}>
                               {row.status === 'ADMITTED'
-                                ? `ADMITTED (Rm ${row.allocatedRoomNumber || '-'})`
+                                ? 'ADMITTED'
                                 : row.status === 'SELECTED'
                                 ? 'SELECTED'
                                 : 'WAITLIST'}
                             </span>
+                          </td>
+                          <td className="no-print">
+                            {(row.status === 'SELECTED' || row.status === 'ADMITTED') && onTrackStatusClick ? (
+                              <button
+                                type="button"
+                                className="pml-slip-btn"
+                                onClick={() => {
+                                  onClose();
+                                  onTrackStatusClick(row.applicationNumber);
+                                }}
+                              >
+                                Track / Slip
+                              </button>
+                            ) : (
+                              <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>&mdash;</span>
+                            )}
                           </td>
                         </tr>
                       ))}
