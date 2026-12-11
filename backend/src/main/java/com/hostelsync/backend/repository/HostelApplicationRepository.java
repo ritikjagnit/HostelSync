@@ -29,15 +29,17 @@ public interface HostelApplicationRepository extends JpaRepository<HostelApplica
 
     List<HostelApplication> findAllByOrderByAppliedAtDesc();
 
+    List<HostelApplication> findAllByOrderByMeritPercentageDescDistanceFromCollegeDescAppliedAtAsc();
+
     @Query("SELECT a FROM HostelApplication a WHERE " +
             "(:status IS NULL OR a.status = :status) AND " +
-            "(:gender IS NULL OR UPPER(a.gender) = UPPER(:gender)) AND " +
-            "(:course IS NULL OR a.course = :course) AND " +
-            "(:search IS NULL OR " +
+            "(:gender = '' OR UPPER(a.gender) = UPPER(:gender)) AND " +
+            "(:course = '' OR a.course = :course) AND " +
+            "(:search = '' OR (" +
             " LOWER(a.fullName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
             " LOWER(a.applicationNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
             " LOWER(a.enrollmentNumber) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
-            " LOWER(a.email) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+            " LOWER(a.email) LIKE LOWER(CONCAT('%', :search, '%')))) " +
             "ORDER BY a.meritPercentage DESC, a.distanceFromCollege DESC, a.appliedAt ASC")
     List<HostelApplication> searchApplications(
             @Param("status") ApplicationStatus status,

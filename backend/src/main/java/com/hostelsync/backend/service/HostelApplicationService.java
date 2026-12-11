@@ -153,14 +153,17 @@ public class HostelApplicationService {
     @Transactional(readOnly = true)
     public List<HostelApplicationResponseDto> getApplications(
             ApplicationStatus status, String gender, String course, String search) {
-        String cleanGender = StringUtils.hasText(gender) && !"ALL".equalsIgnoreCase(gender) ? gender.trim() : null;
-        String cleanCourse = StringUtils.hasText(course) && !"ALL".equalsIgnoreCase(course) ? course.trim() : null;
-        String cleanSearch = StringUtils.hasText(search) ? search.trim() : null;
+        String cleanGender = StringUtils.hasText(gender) && !"ALL".equalsIgnoreCase(gender) ? gender.trim() : "";
+        String cleanCourse = StringUtils.hasText(course) && !"ALL".equalsIgnoreCase(course) ? course.trim() : "";
+        String cleanSearch = StringUtils.hasText(search) ? search.trim() : "";
 
         AdmissionCycleConfig config = cycleConfigRepository.findAll().stream().findFirst().orElse(null);
         List<HostelApplication> list = applicationRepository.searchApplications(status, cleanGender, cleanCourse, cleanSearch);
         return list.stream()
                 .filter(app -> isWithinAdmissionDeadline(app, config))
+                .sorted(Comparator
+                        .comparing(HostelApplication::getMeritRank, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(MERIT_COMPARATOR))
                 .map(this::mapToResponseDto)
                 .toList();
     }
