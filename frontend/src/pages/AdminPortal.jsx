@@ -45,6 +45,8 @@ export default function AdminPortal() {
   // Tab State: 'dashboard' | 'hostels' | 'rooms' | 'students' | 'allocations'
   const [activeTab, setActiveTab] = useState('dashboard');
   const [hostelViewMode, setHostelViewMode] = useState('cards'); // 'cards' | 'table'
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Data States
   const [dashboardStats, setDashboardStats] = useState(null);
@@ -1111,316 +1113,361 @@ export default function AdminPortal() {
 
   const selectedHostelObj = hostels.find((h) => String(h.id) === String(selectedHostelId));
 
+  const navGroups = [
+    {
+      label: 'Command Center',
+      items: [
+        { id: 'dashboard', label: 'Dashboard', icon: IconOverview }
+      ]
+    },
+    {
+      label: 'Admissions & Students',
+      items: [
+        { id: 'admissions', label: 'Hostel Admissions', icon: IconGraduationCap },
+        { id: 'students', label: 'Student Directory', icon: IconUsers, count: students.length },
+        { id: 'allocations', label: 'Room Allocations', icon: IconHistory, count: allocations.length }
+      ]
+    },
+    {
+      label: 'Infrastructure',
+      items: [
+        { id: 'hostels', label: 'Hostels Directory', icon: IconBuilding, count: hostels.length },
+        { id: 'rooms', label: 'Room Inventory', icon: IconRoom, count: rooms.length },
+        { id: 'wardens', label: 'Warden Oversight', icon: IconShield, count: wardens.length }
+      ]
+    },
+    {
+      label: 'Campus Operations',
+      items: [
+        { id: 'attendance', label: 'Attendance Oversight', icon: IconAttendance },
+        { id: 'gatepass', label: 'Gate Pass Oversight', icon: IconGatePass },
+        { id: 'mess', label: 'Mess & Ratings', icon: IconMess }
+      ]
+    },
+    {
+      label: 'Finance & Records',
+      items: [
+        { id: 'fees', label: 'Fee Ledger & Receipts', icon: IconFees },
+        { id: 'complaints', label: 'Grievance Redressal', icon: IconGrievance },
+        { id: 'notices', label: 'Notice Board', icon: IconNotice },
+        { id: 'analytics', label: 'Analytics & Export', icon: IconSparkles }
+      ]
+    }
+  ];
+
+  const currentNavLabel =
+    navGroups.flatMap((g) => g.items).find((item) => item.id === activeTab)?.label || 'Dashboard';
+
   return (
-    <div className="portal-wrapper">
+    <div className={`wp-admin-portal ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <SosAlertMonitorBanner role="ADMIN" />
-      <div className="container">
-        {/* Header Section */}
-        {/* Luxury Admin Header */}
-        <div className="card portal-header-card admin-luxury-banner">
-          <div className="admin-banner-info">
-            <div className="admin-badge-row">
-              <span className="admin-live-pill">
-                <span className="live-dot" /> LIVE GOVERNANCE
-              </span>
-              <span className="admin-role-tag">Principal &amp; Rector Command</span>
-            </div>
-            <h1 className="portal-title">Administrator Central Operations</h1>
-            <p className="portal-subtitle">
-              Government Polytechnic Sakoli &bull; Comprehensive Institutional Governance, Financial Ledgers &amp; Admissions
-            </p>
-          </div>
-
-          <div className="admin-banner-user">
-            <div className="user-profile-badge">
-              <span className="user-name">{user?.fullName || 'Chief Administrator'}</span>
-              <span className="user-email">{user?.email || 'admin@gpsakoli.ac.in'}</span>
-            </div>
-            <button id="btn-admin-logout" onClick={logout} className="btn-admin-signout">
-              Sign Out
-            </button>
-          </div>
-        </div>
-
-        {/* Global Alert Messages */}
-        {feedbackError && (
-          <div className="admin-alert admin-alert-error" role="alert">
-            <span>&#9888; {feedbackError}</span>
-            <button className="admin-alert-close" onClick={() => setFeedbackError('')} aria-label="Dismiss error">
-              &times;
-            </button>
-          </div>
+      <div className="wp-admin-shell">
+        {mobileNavOpen && (
+          <div className="wp-mobile-backdrop" onClick={() => setMobileNavOpen(false)} />
         )}
 
-        {feedbackSuccess && (
-          <div className="admin-alert admin-alert-success" role="alert">
-            <span>&#10003; {feedbackSuccess}</span>
-            <button className="admin-alert-close" onClick={() => setFeedbackSuccess('')} aria-label="Dismiss message">
-              &times;
-            </button>
-          </div>
-        )}
-
-        {/* Tab Navigation */}
-        <div className="admin-tabs" role="tablist">
-          <button
-            role="tab"
-            aria-selected={activeTab === 'dashboard'}
-            className={`admin-tab ${activeTab === 'dashboard' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('dashboard');
-            }}
-          >
-            <IconOverview size={16} /> Executive Dashboard
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'hostels'}
-            className={`admin-tab ${activeTab === 'hostels' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('hostels');
-            }}
-          >
-            <IconBuilding size={16} /> Hostels Directory <span className="tab-count">{hostels.length}</span>
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'rooms'}
-            className={`admin-tab ${activeTab === 'rooms' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('rooms');
-            }}
-          >
-            <IconRoom size={16} /> Room Inventory <span className="tab-count">{rooms.length}</span>
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'students'}
-            className={`admin-tab ${activeTab === 'students' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('students');
-            }}
-          >
-            <IconUsers size={16} /> Student Directory <span className="tab-count">{students.length}</span>
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'allocations'}
-            className={`admin-tab ${activeTab === 'allocations' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('allocations');
-            }}
-          >
-            <IconHistory size={16} /> Room Allocations <span className="tab-count">{allocations.length}</span>
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'admissions'}
-            className={`admin-tab ${activeTab === 'admissions' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('admissions');
-            }}
-          >
-            <IconGraduationCap size={16} /> Hostel Admissions
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'wardens'}
-            className={`admin-tab ${activeTab === 'wardens' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('wardens');
-            }}
-          >
-            <IconShield size={16} /> Warden Oversight <span className="tab-count">{wardens.length}</span>
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'attendance'}
-            className={`admin-tab ${activeTab === 'attendance' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('attendance');
-            }}
-          >
-            <IconAttendance size={16} /> Attendance Oversight
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'complaints'}
-            className={`admin-tab ${activeTab === 'complaints' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('complaints');
-            }}
-          >
-            <IconGrievance size={16} /> Grievance Redressal
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'gatepass'}
-            className={`admin-tab ${activeTab === 'gatepass' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('gatepass');
-            }}
-          >
-            <IconGatePass size={16} /> Gate Pass Oversight
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'mess'}
-            className={`admin-tab ${activeTab === 'mess' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('mess');
-            }}
-          >
-            <IconMess size={16} /> Mess &amp; Ratings
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'fees'}
-            className={`admin-tab ${activeTab === 'fees' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('fees');
-            }}
-          >
-            <IconFees size={16} /> Fee Ledger &amp; Receipts
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'notices'}
-            className={`admin-tab ${activeTab === 'notices' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('notices');
-            }}
-          >
-            <IconNotice size={16} /> Notice Board
-          </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'analytics'}
-            className={`admin-tab ${activeTab === 'analytics' ? 'active' : ''}`}
-            onClick={() => {
-              clearFeedback();
-              setActiveTab('analytics');
-            }}
-          >
-            <IconSparkles size={16} /> Analytics &amp; CSV Export
-          </button>
-        </div>
-
-        {/* TAB 1: EXECUTIVE DASHBOARD */}
-        {activeTab === 'dashboard' && (
-          <div>
-            {loadingDashboard ? (
-              <div style={{ textAlign: 'center', padding: '3rem' }}>
-                <span className="spinner"></span>
-                <p style={{ marginTop: '1rem', color: 'var(--slate-500)' }}>
-                  Loading real-time hostel inventory metrics...
-                </p>
+        {/* WordPress-Style Government Left Sidebar */}
+        <aside className={`wp-sidebar ${mobileNavOpen ? 'open' : ''}`} aria-label="Admin Navigation">
+          <div className="wp-sidebar-brand">
+            <div className="wp-gov-emblem" aria-hidden="true">GPS</div>
+            {!sidebarCollapsed && (
+              <div className="wp-brand-meta">
+                <strong>GP Sakoli Admin</strong>
+                <span>Gov. of Maharashtra &bull; 04008</span>
               </div>
-            ) : (
-              <>
-                {/* Real KPI Cards */}
-                <div className="kpi-grid">
-                  <div className="kpi-card kpi-blue">
-                    <span className="kpi-label">Hostel Blocks</span>
-                    <span className="kpi-value">{dashboardStats?.totalHostels ?? 0}</span>
-                    <span className="kpi-subtext">
-                      {dashboardStats?.activeHostels ?? 0} Active &bull; {(dashboardStats?.totalHostels ?? 0) - (dashboardStats?.activeHostels ?? 0)} Inactive
-                    </span>
-                  </div>
+            )}
+          </div>
 
-                  <div className="kpi-card kpi-purple">
-                    <span className="kpi-label">Total Rooms</span>
-                    <span className="kpi-value">{dashboardStats?.totalRooms ?? 0}</span>
-                    <span className="kpi-subtext">Across all configured buildings</span>
-                  </div>
-
-                  <div className="kpi-card kpi-amber">
-                    <span className="kpi-label">Total Bed Capacity</span>
-                    <span className="kpi-value">{dashboardStats?.totalCapacity ?? 0}</span>
-                    <span className="kpi-subtext">Designed student accommodation</span>
-                  </div>
-
-                  <div className="kpi-card">
-                    <span className="kpi-label">Active Occupants</span>
-                    <span className="kpi-value">{dashboardStats?.activeAllocations ?? 0}</span>
-                    <span className="kpi-subtext">Current resident students</span>
-                  </div>
-
-                  <div className="kpi-card kpi-green">
-                    <span className="kpi-label">Available Beds</span>
-                    <span className="kpi-value">{dashboardStats?.availableBeds ?? 0}</span>
-                    <span className="kpi-subtext">Ready for immediate allocation</span>
-                  </div>
-                </div>
-
-                {/* Operational Quick Actions Bar */}
-                <div className="admin-quick-actions-bar">
-                  <span className="quick-actions-label">Quick Actions:</span>
-                  <div className="quick-actions-pills">
+          <nav className="wp-sidebar-nav" role="tablist" aria-orientation="vertical">
+            {navGroups.map((group) => (
+              <div key={group.label} className="wp-nav-group">
+                {!sidebarCollapsed && <div className="wp-nav-group-label">{group.label}</div>}
+                {group.items.map((item) => {
+                  const IconComp = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
                     <button
-                      className="quick-action-pill"
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      title={item.label}
+                      className={`wp-nav-item ${isActive ? 'active' : ''}`}
                       onClick={() => {
-                        setActiveTab('allocations');
-                        openAssignRoomModal();
+                        clearFeedback();
+                        setActiveTab(item.id);
+                        setMobileNavOpen(false);
                       }}
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
-                      Assign Student Bed
+                      <span className="wp-nav-icon"><IconComp size={16} /></span>
+                      {!sidebarCollapsed && (
+                        <>
+                          <span className="wp-nav-text">{item.label}</span>
+                          {item.count !== undefined && (
+                            <span className="wp-nav-badge">{item.count}</span>
+                          )}
+                        </>
+                      )}
                     </button>
-                    <button
-                      className="quick-action-pill"
-                      onClick={() => {
-                        setActiveTab('students');
-                        openCreateStudentModal();
-                      }}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
-                      Enroll Student
-                    </button>
-                    <button
-                      className="quick-action-pill"
-                      onClick={openCreateHostelModal}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-                      Add Hostel Building
-                    </button>
-                    <button
-                      className="quick-action-pill"
-                      onClick={() => setActiveTab('attendance')}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                      Daily Attendance
-                    </button>
-                  </div>
-                </div>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
 
-                {/* Hostels Summary Section */}
-                <div className="section-action-bar">
-                  <div>
-                    <h2 className="action-bar-title">Campus Hostels Overview</h2>
-                    <p style={{ fontSize: '0.8125rem', color: 'var(--slate-500)', marginTop: '0.2rem' }}>
-                      Real-time residential occupancy across Government Polytechnic Sakoli hostels
+          <div className="wp-sidebar-footer">
+            <button
+              type="button"
+              className="wp-collapse-btn"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              title={sidebarCollapsed ? 'Expand sidebar menu' : 'Collapse sidebar menu'}
+            >
+              <span className="wp-collapse-arrow">{sidebarCollapsed ? '»' : '«'}</span>
+              {!sidebarCollapsed && <span>Collapse menu</span>}
+            </button>
+          </div>
+        </aside>
+
+        {/* Main WordPress Gov Workspace */}
+        <div className="wp-workspace">
+          <div className="wp-admin-topbar">
+            <div className="wp-topbar-left">
+              <button
+                type="button"
+                className="wp-mobile-menu-btn"
+                onClick={() => setMobileNavOpen((o) => !o)}
+                aria-label="Toggle Navigation Menu"
+              >
+                &#9776; Menu
+              </button>
+              <span className="wp-topbar-gov-badge">
+                <span className="wp-tricolor-mini" aria-hidden="true"></span>
+                GOVERNMENT POLYTECHNIC SAKOLI &bull; HOSTEL ADMIN PANEL
+              </span>
+            </div>
+
+            <div className="wp-topbar-actions">
+              <button
+                type="button"
+                className="wp-topbar-quick"
+                onClick={() => {
+                  clearFeedback();
+                  setActiveTab('admissions');
+                }}
+              >
+                Admissions &amp; Merit
+              </button>
+              <button
+                type="button"
+                className="wp-topbar-quick"
+                onClick={openCreateHostelModal}
+              >
+                + New Hostel
+              </button>
+              <button
+                type="button"
+                className="wp-topbar-quick"
+                onClick={() => {
+                  setActiveTab('students');
+                  openCreateStudentModal();
+                }}
+              >
+                + Enroll Student
+              </button>
+              <span className="wp-topbar-user">
+                Howdy, <strong>{user?.fullName || 'Principal Sakoli'}</strong>
+              </span>
+              <button id="btn-admin-logout" onClick={logout} className="wp-topbar-logout">
+                Sign Out
+              </button>
+            </div>
+          </div>
+
+          <div className="wp-workspace-body">
+            {/* WP Screen Header Bar */}
+            <div className="wp-screen-titlebar">
+              <div>
+                <div className="wp-breadcrumb">
+                  GP Sakoli HostelSync &raquo; Administration &raquo; <strong>{currentNavLabel}</strong>
+                </div>
+                <h1 className="wp-screen-h1">{currentNavLabel}</h1>
+              </div>
+              <div className="wp-screen-meta">
+                <span className="wp-gov-session-pill">
+                  Academic Session AY 2026-27 &bull; DTE Code: 04008
+                </span>
+              </div>
+            </div>
+
+            {/* Global Alert Messages */}
+            {feedbackError && (
+              <div className="admin-alert admin-alert-error" role="alert">
+                <span>&#9888; {feedbackError}</span>
+                <button className="admin-alert-close" onClick={() => setFeedbackError('')} aria-label="Dismiss error">
+                  &times;
+                </button>
+              </div>
+            )}
+
+            {feedbackSuccess && (
+              <div className="admin-alert admin-alert-success" role="alert">
+                <span>&#10003; {feedbackSuccess}</span>
+                <button className="admin-alert-close" onClick={() => setFeedbackSuccess('')} aria-label="Dismiss message">
+                  &times;
+                </button>
+              </div>
+            )}
+
+            {/* TAB 1: WORDPRESS GOV DASHBOARD */}
+            {activeTab === 'dashboard' && (
+              <div>
+                {loadingDashboard ? (
+                  <div style={{ textAlign: 'center', padding: '3rem' }}>
+                    <span className="spinner"></span>
+                    <p style={{ marginTop: '1rem', color: 'var(--slate-500)' }}>
+                      Loading real-time hostel inventory metrics...
                     </p>
                   </div>
-                  <button className="btn btn-primary btn-sm" onClick={openCreateHostelModal}>
-                    + Add New Hostel
-                  </button>
-                </div>
+                ) : (
+                  <>
+                    {/* WordPress Welcome Panel */}
+                    <div className="wp-welcome-panel">
+                      <div className="wp-welcome-head">
+                        <div>
+                          <span className="wp-welcome-gov-tag">GOVERNMENT OF MAHARASHTRA &bull; HIGHER &amp; TECHNICAL EDUCATION</span>
+                          <h2>Welcome to Government Polytechnic Sakoli — HostelSync Admin</h2>
+                          <p>Manage institutional hostel admissions, merit shortlisting, room allocations, daily attendance, and student fee ledgers from one unified panel.</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => setActiveTab('admissions')}
+                        >
+                          Open Admissions &amp; Merit Desk &rarr;
+                        </button>
+                      </div>
+                      <div className="wp-welcome-cols">
+                        <div className="wp-welcome-col">
+                          <h4>Admissions &amp; Seat Allotment</h4>
+                          <button type="button" className="wp-welcome-link" onClick={() => setActiveTab('admissions')}>
+                            Configure Dates, Quotas &amp; Generate Merit List
+                          </button>
+                          <button type="button" className="wp-welcome-link" onClick={() => setActiveTab('admissions')}>
+                            Verify Student Track ID Reporting Slips
+                          </button>
+                        </div>
+                        <div className="wp-welcome-col">
+                          <h4>Campus Infrastructure</h4>
+                          <button type="button" className="wp-welcome-link" onClick={() => { setActiveTab('allocations'); openAssignRoomModal(); }}>
+                            + Allocate Student to Vacant Room
+                          </button>
+                          <button type="button" className="wp-welcome-link" onClick={openCreateHostelModal}>
+                            + Add or Configure Hostel Building
+                          </button>
+                        </div>
+                        <div className="wp-welcome-col">
+                          <h4>Daily Governance</h4>
+                          <button type="button" className="wp-welcome-link" onClick={() => setActiveTab('attendance')}>
+                            Audit Night Roll Call &amp; Attendance
+                          </button>
+                          <button type="button" className="wp-welcome-link" onClick={() => setActiveTab('notices')}>
+                            Publish Official Circular / Hostel Notice
+                          </button>
+                        </div>
+                      </div>
+                    </div>
 
-                {hostels.length === 0 ? (
+                    {/* WP Metabox KPI Summary Grid */}
+                    <div className="kpi-grid">
+                      <div className="kpi-card kpi-blue">
+                        <span className="kpi-label">Hostel Blocks</span>
+                        <span className="kpi-value">{dashboardStats?.totalHostels ?? 0}</span>
+                        <span className="kpi-subtext">
+                          {dashboardStats?.activeHostels ?? 0} Active &bull; {(dashboardStats?.totalHostels ?? 0) - (dashboardStats?.activeHostels ?? 0)} Inactive
+                        </span>
+                      </div>
+
+                      <div className="kpi-card kpi-purple">
+                        <span className="kpi-label">Total Rooms</span>
+                        <span className="kpi-value">{dashboardStats?.totalRooms ?? 0}</span>
+                        <span className="kpi-subtext">Across all configured buildings</span>
+                      </div>
+
+                      <div className="kpi-card kpi-amber">
+                        <span className="kpi-label">Total Bed Capacity</span>
+                        <span className="kpi-value">{dashboardStats?.totalCapacity ?? 0}</span>
+                        <span className="kpi-subtext">Designed student accommodation</span>
+                      </div>
+
+                      <div className="kpi-card">
+                        <span className="kpi-label">Active Occupants</span>
+                        <span className="kpi-value">{dashboardStats?.activeAllocations ?? 0}</span>
+                        <span className="kpi-subtext">Current resident students</span>
+                      </div>
+
+                      <div className="kpi-card kpi-green">
+                        <span className="kpi-label">Available Beds</span>
+                        <span className="kpi-value">{dashboardStats?.availableBeds ?? 0}</span>
+                        <span className="kpi-subtext">Ready for immediate allocation</span>
+                      </div>
+                    </div>
+
+                    {/* WP Quick Actions Bar */}
+                    <div className="admin-quick-actions-bar">
+                      <span className="quick-actions-label">Quick Actions:</span>
+                      <div className="quick-actions-pills">
+                        <button
+                          className="quick-action-pill"
+                          onClick={() => {
+                            setActiveTab('allocations');
+                            openAssignRoomModal();
+                          }}
+                        >
+                          Assign Student Bed
+                        </button>
+                        <button
+                          className="quick-action-pill"
+                          onClick={() => {
+                            setActiveTab('students');
+                            openCreateStudentModal();
+                          }}
+                        >
+                          Enroll Student
+                        </button>
+                        <button
+                          className="quick-action-pill"
+                          onClick={openCreateHostelModal}
+                        >
+                          Add Hostel Building
+                        </button>
+                        <button
+                          className="quick-action-pill"
+                          onClick={() => setActiveTab('admissions')}
+                        >
+                          Verify Reporting Slip
+                        </button>
+                        <button
+                          className="quick-action-pill"
+                          onClick={() => setActiveTab('attendance')}
+                        >
+                          Daily Attendance
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Hostels Overview WP Postbox */}
+                    <div className="wp-postbox">
+                      <div className="wp-postbox-header">
+                        <div>
+                          <h2 className="wp-postbox-title">Campus Hostels At a Glance — Government Polytechnic Sakoli</h2>
+                          <span className="wp-postbox-sub">Live residential block occupancy &amp; bed availability</span>
+                        </div>
+                        <button className="btn btn-primary btn-sm" onClick={openCreateHostelModal}>
+                          + Add New Hostel
+                        </button>
+                      </div>
+                      <div className="wp-postbox-body">
+                        {hostels.length === 0 ? (
                   <div className="empty-state-card">
                     <div className="empty-state-icon">&#127970;</div>
                     <h3 className="empty-state-title">No Hostels Registered Yet</h3>
@@ -1522,10 +1569,12 @@ export default function AdminPortal() {
                     })}
                   </div>
                 )}
-              </>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
         {/* TAB 2: HOSTELS DIRECTORY & MANAGEMENT */}
         {activeTab === 'hostels' && (
@@ -3826,6 +3875,8 @@ export default function AdminPortal() {
             onClose={() => setActiveIdCardStudent(null)}
           />
         )}
+          </div>
+        </div>
       </div>
     </div>
   );

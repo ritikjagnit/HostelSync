@@ -919,5 +919,620 @@
   justify-content: center;
 }
 
+/* ===================================================================
+   WORDPRESS ADMIN + GOVERNMENT OF MAHARASHTRA INSTITUTIONAL THEME
+   =================================================================== */
+.wp-admin-portal {
+  min-height: calc(100vh - 96px);
+  background: #f0f0f1;
+  color: #1d2327;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+}
+
+.wp-admin-shell {
+  display: flex;
+  min-height: calc(100vh - 96px);
+  align-items: stretch;
+  position: relative;
+}
+
+/* Classic WP Dark Charcoal + Gov Navy Left Sidebar */
+.wp-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  background: #1d2327;
+  color: #f0f0f1;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #0c141d;
+  transition: width 0.2s ease, transform 0.25s ease;
+  z-index: 35;
+}
+
+.wp-admin-portal.sidebar-collapsed .wp-sidebar {
+  width: 58px;
+}
+
+.wp-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.9rem 0.9rem;
+  background: #0b192c;
+  border-top: 3px solid #ff9933;
+  border-bottom: 1px solid #2c3338;
+}
+
+.wp-admin-portal.sidebar-collapsed .wp-sidebar-brand {
+  justify-content: center;
+  padding: 0.85rem 0.4rem;
+}
+
+.wp-gov-emblem {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #2271b1 0%, #0a2540 100%);
+  border: 1.5px solid #ff9933;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wp-brand-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wp-brand-meta strong {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wp-brand-meta span {
+  font-size: 0.68rem;
+  color: #93c5fd;
+  white-space: nowrap;
+}
+
+.wp-sidebar-nav {
+  flex: 1;
+  padding: 0.5rem 0;
+  overflow-y: auto;
+}
+
+.wp-nav-group {
+  margin-bottom: 0.35rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.wp-nav-group:last-child {
+  border-bottom: none;
+}
+
+.wp-nav-group-label {
+  padding: 0.45rem 0.95rem 0.25rem;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8c8f94;
+}
+
+.wp-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.58rem 0.95rem;
+  background: transparent;
+  border: none;
+  border-left: 4px solid transparent;
+  color: #dcdcde;
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+  font-family: inherit;
+}
+
+.wp-admin-portal.sidebar-collapsed .wp-nav-item {
+  justify-content: center;
+  padding: 0.7rem 0;
+}
+
+.wp-nav-item:hover {
+  background: #2c3338;
+  color: #72aee6;
+}
+
+.wp-nav-item.active {
+  background: #2271b1;
+  color: #ffffff;
+  font-weight: 700;
+  border-left-color: #ff9933;
+}
+
+.wp-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #a7aaad;
+  flex-shrink: 0;
+}
+
+.wp-nav-item:hover .wp-nav-icon {
+  color: #72aee6;
+}
+
+.wp-nav-item.active .wp-nav-icon {
+  color: #ffffff;
+}
+
+.wp-nav-text {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wp-nav-badge {
+  background: #3c434a;
+  color: #f0f0f1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+}
+
+.wp-nav-item.active .wp-nav-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.wp-sidebar-footer {
+  border-top: 1px solid #2c3338;
+  padding: 0.4rem 0;
+  background: #161b1e;
+}
+
+.wp-collapse-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 1rem;
+  background: transparent;
+  border: none;
+  color: #a7aaad;
+  font-size: 0.78rem;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.wp-admin-portal.sidebar-collapsed .wp-collapse-btn {
+  justify-content: center;
+  padding: 0.55rem 0;
+}
+
+.wp-collapse-btn:hover {
+  color: #72aee6;
+}
+
+.wp-collapse-arrow {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+/* Main WordPress Workspace */
+.wp-workspace {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f0f0f1;
+}
+
+/* WordPress Top Utility Strip (#1d2327) */
+.wp-admin-topbar {
+  background: #1d2327;
+  color: #dcdcde;
+  padding: 0.45rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  border-bottom: 1px solid #0c141d;
+  font-size: 0.78rem;
+}
+
+.wp-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.wp-mobile-menu-btn {
+  display: none;
+  background: #2c3338;
+  color: #ffffff;
+  border: 1px solid #50575e;
+  padding: 0.3rem 0.65rem;
+  border-radius: 3px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wp-topbar-gov-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f0f0f1;
+}
+
+.wp-tricolor-mini {
+  width: 16px;
+  height: 10px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #ff9933 33%, #ffffff 33%, #ffffff 66%, #138808 66%);
+  display: inline-block;
+}
+
+.wp-topbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wp-topbar-quick {
+  background: #2c3338;
+  color: #dcdcde;
+  border: 1px solid #3c434a;
+  padding: 0.25rem 0.65rem;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.wp-topbar-quick:hover {
+  background: #2271b1;
+  border-color: #2271b1;
+  color: #ffffff;
+}
+
+.wp-topbar-user {
+  color: #a7aaad;
+  padding: 0 0.4rem;
+}
+
+.wp-topbar-user strong {
+  color: #ffffff;
+}
+
+.wp-topbar-logout {
+  background: #b32d2e;
+  color: #ffffff;
+  border: 1px solid #8a2424;
+  padding: 0.25rem 0.7rem;
+  border-radius: 3px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wp-topbar-logout:hover {
+  background: #991b1b;
+}
+
+.wp-workspace-body {
+  padding: 1.25rem 1.75rem 3rem;
+  flex: 1;
+}
+
+/* WordPress Screen Title Bar */
+.wp-screen-titlebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #dcdcde;
+}
+
+.wp-breadcrumb {
+  font-size: 0.74rem;
+  color: #646970;
+  margin-bottom: 0.25rem;
+}
+
+.wp-breadcrumb strong {
+  color: #2271b1;
+}
+
+.wp-screen-h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #1d2327;
+  line-height: 1.25;
+}
+
+.wp-gov-session-pill {
+  display: inline-block;
+  background: #ffffff;
+  border: 1px solid #c3c4c7;
+  border-left: 4px solid #138808;
+  color: #1d2327;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.35rem 0.8rem;
+  border-radius: 3px;
+}
+
+/* WordPress Welcome Panel (Official Gov Style) */
+.wp-welcome-panel {
+  background: #ffffff;
+  border: 1px solid #c3c4c7;
+  border-top: 4px solid #0a2540;
+  border-radius: 3px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+  padding: 1.35rem 1.65rem;
+  margin-bottom: 1.35rem;
+}
+
+.wp-welcome-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid #f0f0f1;
+}
+
+.wp-welcome-gov-tag {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 0.16rem 0.55rem;
+  border-radius: 2px;
+  margin-bottom: 0.4rem;
+}
+
+.wp-welcome-head h2 {
+  margin: 0;
+  font-size: 1.32rem;
+  font-weight: 600;
+  color: #1d2327;
+}
+
+.wp-welcome-head p {
+  margin: 0.3rem 0 0;
+  font-size: 0.86rem;
+  color: #50575e;
+  max-width: 720px;
+}
+
+.wp-welcome-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
+  padding-top: 1.05rem;
+}
+
+.wp-welcome-col h4 {
+  margin: 0 0 0.55rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #1d2327;
+}
+
+.wp-welcome-link {
+  display: block;
+  background: none;
+  border: none;
+  padding: 0.28rem 0;
+  color: #2271b1;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.wp-welcome-link:hover {
+  color: #135e96;
+  text-decoration: underline;
+}
+
+/* WordPress Metabox / Postbox Container */
+.wp-postbox {
+  background: #ffffff;
+  border: 1px solid #c3c4c7;
+  border-radius: 3px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+  margin-bottom: 1.5rem;
+}
+
+.wp-postbox-header {
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid #c3c4c7;
+  background: #ffffff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.wp-postbox-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #1d2327;
+}
+
+.wp-postbox-sub {
+  display: block;
+  font-size: 0.75rem;
+  color: #646970;
+  margin-top: 0.15rem;
+}
+
+.wp-postbox-body {
+  padding: 1.25rem;
+}
+
+/* Refine inner components inside WP Workspace to match crisp Gov + WP boxed aesthetic */
+.wp-admin-portal .kpi-card {
+  border: 1px solid #c3c4c7;
+  border-radius: 3px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+.wp-admin-portal .kpi-card:hover {
+  transform: none;
+  border-color: #2271b1;
+}
+
+.wp-admin-portal .kpi-label {
+  color: #50575e;
+  font-size: 0.72rem;
+}
+
+.wp-admin-portal .kpi-value {
+  color: #1d2327;
+  font-size: 1.95rem;
+}
+
+.wp-admin-portal .admin-quick-actions-bar,
+.wp-admin-portal .search-filter-bar,
+.wp-admin-portal .admin-table-container,
+.wp-admin-portal .photo-card,
+.wp-admin-portal .room-card {
+  border: 1px solid #c3c4c7;
+  border-radius: 3px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+.wp-admin-portal .admin-table th {
+  background: #f6f7f7;
+  color: #1d2327;
+  border-bottom: 1px solid #c3c4c7;
+  font-size: 0.74rem;
+}
+
+.wp-admin-portal .admin-table tr:nth-child(even) td {
+  background: #f6f7f7;
+}
+
+.wp-admin-portal .btn-primary {
+  background: #2271b1;
+  border-color: #2271b1;
+  border-radius: 3px;
+}
+
+.wp-admin-portal .btn-primary:hover:not(:disabled) {
+  background: #135e96;
+  border-color: #135e96;
+}
+
+.wp-admin-portal .btn-secondary {
+  border-radius: 3px;
+  border-color: #2271b1;
+  color: #2271b1;
+  background: #f6f7f7;
+}
+
+.wp-admin-portal .btn-secondary:hover:not(:disabled) {
+  background: #f0f0f1;
+  border-color: #0a4b78;
+  color: #0a4b78;
+}
+
+.wp-admin-portal .admin-alert {
+  border-radius: 3px;
+  border-left-width: 4px;
+  background: #ffffff;
+  border-top: 1px solid #c3c4c7;
+  border-right: 1px solid #c3c4c7;
+  border-bottom: 1px solid #c3c4c7;
+}
+
+.wp-admin-portal .admin-alert-success {
+  border-left-color: #00a32a;
+  color: #1d2327;
+}
+
+.wp-admin-portal .admin-alert-error {
+  border-left-color: #d63638;
+  color: #8a2424;
+}
+
+/* Mobile Responsive Drawer for WP Sidebar */
+.wp-mobile-backdrop {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .wp-mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .wp-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    z-index: 100;
+    width: 248px !important;
+  }
+
+  .wp-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .wp-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 90;
+  }
+
+  .wp-workspace-body {
+    padding: 1rem;
+  }
+}
+
 
 
