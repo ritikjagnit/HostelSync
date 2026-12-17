@@ -194,8 +194,35 @@
   .brand-institute {
     display: none;
   }
+  .brand-title {
+    font-size: 1.1rem;
+  }
+  .brand-logo-container {
+    width: 2.2rem;
+    height: 2.2rem;
+  }
   .navbar-container {
-    height: 4rem;
+    height: 3.75rem;
+    gap: 0.5rem;
+  }
+  .navbar-actions {
+    gap: 0.5rem;
+  }
+  .navbar-auth-group {
+    gap: 0.45rem;
+  }
+  .navbar-user-chip {
+    display: none;
+  }
+  .nav-portal-link {
+    padding: 0.3rem 0.55rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .navbar-actions .btn-sm {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
   }
 }
 

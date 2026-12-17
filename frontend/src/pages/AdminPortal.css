@@ -1530,7 +1530,182 @@
   }
 
   .wp-workspace-body {
+    padding: 0.9rem 0.85rem 2.25rem;
+  }
+
+  .wp-admin-topbar {
+    padding: 0.45rem 0.85rem;
+  }
+
+  .wp-topbar-gov-badge {
+    font-size: 0.68rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .wp-admin-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .wp-topbar-left {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .wp-topbar-gov-badge {
+    font-size: 0.64rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .wp-topbar-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.4rem;
+    padding-bottom: 0.15rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .wp-topbar-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wp-topbar-quick,
+  .wp-topbar-logout {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .wp-topbar-user {
+    display: none;
+  }
+
+  .wp-screen-titlebar {
+    gap: 0.55rem;
+    margin-bottom: 1rem;
+  }
+
+  .wp-screen-h1 {
+    font-size: 1.25rem;
+  }
+
+  .wp-gov-session-pill {
+    font-size: 0.7rem;
+    padding: 0.25rem 0.6rem;
+  }
+
+  .wp-welcome-panel {
     padding: 1rem;
+  }
+
+  .wp-welcome-head h2 {
+    font-size: 1.1rem;
+  }
+
+  .wp-welcome-head .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .wp-welcome-cols {
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.65rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .kpi-card {
+    padding: 0.9rem 0.95rem;
+  }
+
+  .kpi-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .wp-admin-portal .kpi-value {
+    font-size: 1.55rem;
+  }
+
+  .admin-quick-actions-bar {
+    padding: 0.75rem 0.85rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .quick-actions-pills {
+    width: 100%;
+  }
+
+  .quick-action-pill {
+    flex: 1 1 calc(50% - 0.5rem);
+    justify-content: center;
+    font-size: 0.76rem;
+    padding: 0.45rem 0.55rem;
+  }
+
+  .wp-postbox-header,
+  .wp-postbox-body {
+    padding: 0.9rem;
+  }
+
+  .hostels-photo-grid,
+  .rooms-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .search-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+    padding: 0.85rem;
+  }
+
+  .search-input-wrap,
+  .filter-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .section-action-bar {
+    gap: 0.65rem;
+  }
+
+  .action-bar-actions {
+    width: 100%;
+  }
+
+  .action-bar-actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .admin-table-container {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 440px) {
+  .photo-card-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .quick-action-pill {
+    flex: 1 1 100%;
   }
 }
 

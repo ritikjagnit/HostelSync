@@ -300,3 +300,40 @@
   margin-top: 0.5rem;
   font-style: italic;
 }
+
+@media (max-width: 640px) {
+  .portal-wrapper {
+    padding: 1rem 0 2.5rem;
+  }
+  .portal-header-card {
+    padding: 1.15rem 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .portal-title {
+    font-size: 1.35rem;
+  }
+  .modal-backdrop {
+    padding: 0.65rem !important;
+  }
+  .modal-card,
+  .modal-content,
+  .mess-modal-dialog,
+  .fee-modal-dialog,
+  .notice-modal-dialog,
+  .student-modal-card {
+    max-height: 94vh !important;
+    border-radius: 0.75rem !important;
+  }
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 1rem !important;
+  }
+  .modal-footer {
+    flex-wrap: wrap;
+  }
+  .modal-footer .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

@@ -828,3 +828,83 @@
     display: none !important;
   }
 }
+
+/* Mobile Responsive Support */
+@media (max-width: 768px) {
+  .adm-mgr-header,
+  .adm-engine-card,
+  .adm-slip-desk-card {
+    padding: 1rem 1.05rem;
+  }
+
+  .adm-mgr-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.65rem;
+  }
+
+  .adm-mgr-stat-card {
+    padding: 0.85rem 0.95rem;
+  }
+
+  .adm-mgr-stat-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .adm-mgr-stat-val {
+    font-size: 1.4rem;
+  }
+
+  .adm-engine-metrics {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  .adm-engine-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+  }
+
+  .adm-eng-btn {
+    justify-content: center;
+    padding: 0.55rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .adm-slip-desk-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .adm-slip-desk-form input,
+  .adm-slip-desk-form .adm-btn {
+    width: 100%;
+  }
+
+  .adm-mgr-filters-card {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .adm-quota-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .adm-engine-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .adm-creds-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .adm-copy-btn {
+    width: 100%;
+    text-align: center;
+  }
+}
