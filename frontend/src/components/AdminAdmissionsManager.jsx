@@ -353,7 +353,11 @@ export default function AdminAdmissionsManager({
       }
 
       const actionText = statusAction === 'SELECTED' ? 'SHORTLISTED / SELECTED' : 'REJECTED';
-      setFeedbackSuccess(`Application ${data.applicationNumber} (${data.fullName}) updated to ${actionText}.`);
+      const mailNote =
+        statusAction === 'SELECTED' && data.credentialEmailMessage
+          ? ` — ${data.credentialEmailMessage}`
+          : '';
+      setFeedbackSuccess(`Application ${data.applicationNumber} (${data.fullName}) updated to ${actionText}${mailNote}`);
       setStatusModalApp(null);
       loadStats();
       loadApplications();

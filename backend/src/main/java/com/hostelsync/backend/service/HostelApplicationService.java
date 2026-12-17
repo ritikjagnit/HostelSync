@@ -216,6 +216,28 @@ public class HostelApplicationService {
         app.setReviewedAt(LocalDateTime.now());
 
         HostelApplication updated = applicationRepository.save(app);
+
+        if (dto.status() == ApplicationStatus.SELECTED) {
+            String blockName = updated.getAllocatedHostel() != null
+                    ? updated.getAllocatedHostel().getName()
+                    : ("MALE".equalsIgnoreCase(updated.getGender()) ? "Sahyadri Boys Hostel" : "Jijau Girls Hostel");
+            Integer floorNum = updated.getAllocatedRoom() != null ? updated.getAllocatedRoom().getFloor() : null;
+            String roomNum = updated.getAllocatedRoom() != null ? updated.getAllocatedRoom().getRoomNumber() : null;
+
+            CredentialEmailService.EmailDispatchResult emailResult = credentialEmailService.sendSelectionNotification(
+                    updated.getEmail(),
+                    updated.getFullName(),
+                    updated.getApplicationNumber(),
+                    updated.getEnrollmentNumber(),
+                    blockName,
+                    floorNum,
+                    roomNum,
+                    updated.getAllottedQuota(),
+                    updated.getMeritRank()
+            );
+            return mapToResponseDto(updated, null, null, emailResult.sent(), emailResult.message());
+        }
+
         return mapToResponseDto(updated);
     }
 
