@@ -18,6 +18,8 @@ desktop.ini
 .env
 .env.local
 .env.*.local
+application-secrets.properties
+**/application-secrets.properties
 *.p12
 *.pem
 *.jks
