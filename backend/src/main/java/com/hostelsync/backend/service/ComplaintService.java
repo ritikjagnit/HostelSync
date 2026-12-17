@@ -31,6 +31,7 @@ public class ComplaintService {
     private final RoomRepository roomRepository;
     private final UserRepository userRepository;
     private final WardenHostelAssignmentRepository wardenAssignmentRepository;
+    private final PortalNotificationService notificationService;
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String ALPHANUMERIC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -41,7 +42,8 @@ public class ComplaintService {
             RoomAllocationRepository roomAllocationRepository,
             RoomRepository roomRepository,
             UserRepository userRepository,
-            WardenHostelAssignmentRepository wardenAssignmentRepository
+            WardenHostelAssignmentRepository wardenAssignmentRepository,
+            PortalNotificationService notificationService
     ) {
         this.complaintRepository = complaintRepository;
         this.studentRepository = studentRepository;
@@ -49,6 +51,7 @@ public class ComplaintService {
         this.roomRepository = roomRepository;
         this.userRepository = userRepository;
         this.wardenAssignmentRepository = wardenAssignmentRepository;
+        this.notificationService = notificationService;
     }
 
     public ComplaintResponseDto createComplaint(String studentEmail, ComplaintCreateDto dto) {
@@ -85,6 +88,14 @@ public class ComplaintService {
         complaint.setStatus(ComplaintStatus.PENDING);
 
         Complaint saved = complaintRepository.save(complaint);
+        String sName = student.getUser() != null ? student.getUser().getFullName() : student.getEnrollmentNumber();
+        notificationService.notifyStaff(
+                "COMPLAINT",
+                dto.urgency() == ComplaintUrgency.EMERGENCY ? "URGENT" : "IMPORTANT",
+                "New Grievance " + saved.getTicketNumber() + " (" + hostel.getName() + ")",
+                sName + " (Room " + room.getRoomNumber() + ") reported: " + saved.getTitle(),
+                sName
+        );
         return mapToDto(saved);
     }
 
@@ -199,6 +210,21 @@ public class ComplaintService {
         }
 
         Complaint saved = complaintRepository.save(complaint);
+        User studentUser = saved.getStudent() != null ? saved.getStudent().getUser() : null;
+        if (studentUser != null) {
+            String notes = saved.getResolutionNotes() != null && !saved.getResolutionNotes().isBlank()
+                    ? " — " + saved.getResolutionNotes()
+                    : "";
+            notificationService.notifyUser(
+                    studentUser,
+                    "COMPLAINT",
+                    saved.getStatus() == ComplaintStatus.RESOLVED ? "NORMAL" : "IMPORTANT",
+                    "Complaint " + saved.getTicketNumber() + " " + saved.getStatus().name().replace('_', ' '),
+                    saved.getTitle() + " updated by " + staffUser.getFullName() + notes,
+                    "/student",
+                    staffUser.getFullName()
+            );
+        }
         return mapToDto(saved);
     }
 

@@ -21,18 +21,21 @@ public class GatePassService {
     private final UserRepository userRepository;
     private final RoomAllocationRepository roomAllocationRepository;
     private final WardenHostelAssignmentRepository wardenHostelAssignmentRepository;
+    private final PortalNotificationService notificationService;
 
     public GatePassService(
             GatePassRepository gatePassRepository,
             StudentRepository studentRepository,
             UserRepository userRepository,
             RoomAllocationRepository roomAllocationRepository,
-            WardenHostelAssignmentRepository wardenHostelAssignmentRepository) {
+            WardenHostelAssignmentRepository wardenHostelAssignmentRepository,
+            PortalNotificationService notificationService) {
         this.gatePassRepository = gatePassRepository;
         this.studentRepository = studentRepository;
         this.userRepository = userRepository;
         this.roomAllocationRepository = roomAllocationRepository;
         this.wardenHostelAssignmentRepository = wardenHostelAssignmentRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -61,6 +64,14 @@ public class GatePassService {
         pass.setStatus(GatePassStatus.PENDING);
 
         GatePass saved = gatePassRepository.save(pass);
+        String sName = student.getUser() != null ? student.getUser().getFullName() : student.getEnrollmentNumber();
+        notificationService.notifyStaff(
+                "GATEPASS",
+                "NORMAL",
+                "New Gate Pass Request (" + saved.getPassNumber() + ")",
+                sName + " (Room " + activeAlloc.getRoom().getRoomNumber() + ") requested pass to " + saved.getDestination(),
+                sName
+        );
         return mapToDto(saved, activeAlloc.getRoom().getRoomNumber());
     }
 
@@ -177,7 +188,24 @@ public class GatePassService {
             pass.setActualInTime(LocalDateTime.now());
         }
 
-        return mapToDto(gatePassRepository.save(pass), null);
+        GatePass saved = gatePassRepository.save(pass);
+        User studentUser = saved.getStudent() != null ? saved.getStudent().getUser() : null;
+        if (studentUser != null) {
+            String actor = reviewer != null ? reviewer.getFullName() : "Hostel Administration";
+            String remarkText = (saved.getWardenRemarks() != null && !saved.getWardenRemarks().isBlank())
+                    ? " — " + saved.getWardenRemarks()
+                    : "";
+            notificationService.notifyUser(
+                    studentUser,
+                    "GATEPASS",
+                    saved.getStatus() == GatePassStatus.REJECTED ? "IMPORTANT" : "NORMAL",
+                    "Gate Pass " + saved.getPassNumber() + " " + saved.getStatus().name().replace('_', ' '),
+                    "Reviewed by " + actor + remarkText,
+                    "/student",
+                    actor
+            );
+        }
+        return mapToDto(saved, null);
     }
 
     private List<GatePassResponseDto> filterAndMap(List<GatePass> list, GatePassStatus statusFilter) {

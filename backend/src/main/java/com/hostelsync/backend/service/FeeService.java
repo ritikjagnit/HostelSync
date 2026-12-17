@@ -20,16 +20,19 @@ public class FeeService {
     private final StudentRepository studentRepository;
     private final HostelRepository hostelRepository;
     private final RoomAllocationRepository roomAllocationRepository;
+    private final PortalNotificationService notificationService;
 
     public FeeService(
             FeeRecordRepository feeRecordRepository,
             StudentRepository studentRepository,
             HostelRepository hostelRepository,
-            RoomAllocationRepository roomAllocationRepository) {
+            RoomAllocationRepository roomAllocationRepository,
+            PortalNotificationService notificationService) {
         this.feeRecordRepository = feeRecordRepository;
         this.studentRepository = studentRepository;
         this.hostelRepository = hostelRepository;
         this.roomAllocationRepository = roomAllocationRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -58,6 +61,15 @@ public class FeeService {
         fee.setRemarks(dto.remarks());
 
         FeeRecord saved = feeRecordRepository.save(fee);
+        notificationService.notifyUser(
+                student.getUser(),
+                "FEE",
+                "IMPORTANT",
+                "New Hostel Fee Invoice (" + saved.getReceiptNumber() + ")",
+                saved.getFeeType() + " ₹" + saved.getAmount() + " due by " + saved.getDueDate(),
+                "/student",
+                "Hostel Accounts"
+        );
         return mapToDto(saved, alloc != null ? alloc.getRoom().getRoomNumber() : null);
     }
 
@@ -87,6 +99,27 @@ public class FeeService {
         }
 
         FeeRecord saved = feeRecordRepository.save(fee);
+        User studentUser = saved.getStudent() != null ? saved.getStudent().getUser() : null;
+        if (studentUser != null) {
+            notificationService.notifyUser(
+                    studentUser,
+                    "FEE",
+                    "NORMAL",
+                    "Fee Payment Recorded (" + saved.getStatus() + ")",
+                    "₹" + paymentDto.paymentAmount() + " updated for receipt " + saved.getReceiptNumber(),
+                    "/student",
+                    "Hostel Accounts"
+            );
+            notificationService.notifyRole(
+                    Role.ADMIN,
+                    "FEE",
+                    "NORMAL",
+                    "Fee Receipt Updated (" + saved.getReceiptNumber() + ")",
+                    studentUser.getFullName() + " — ₹" + paymentDto.paymentAmount() + " (" + saved.getStatus() + ")",
+                    "/admin",
+                    studentUser.getFullName()
+            );
+        }
         return mapToDto(saved, null);
     }
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import './NotificationCenter.css';
 
@@ -10,21 +11,84 @@ const CATEGORY_META = {
   DISCIPLINE: { label: 'Code of Conduct', icon: '⚖️', color: '#be123c', bg: '#ffe4e6' },
   EMERGENCY: { label: 'Emergency Alert', icon: '🚨', color: '#dc2626', bg: '#fee2e2' },
   HOLIDAY: { label: 'Holiday & Vacation', icon: '🏖️', color: '#059669', bg: '#ecfdf5' },
-  MESS_SPECIAL: { label: 'Mess & Dining Notice', icon: '🍽️', color: '#ea580c', bg: '#ffedd5' }
+  MESS_SPECIAL: { label: 'Mess & Dining Notice', icon: '🍽️', color: '#ea580c', bg: '#ffedd5' },
+  COMPLAINT: { label: 'Complaint / Grievance', icon: '🛠️', color: '#0369a1', bg: '#e0f2fe' },
+  GATEPASS: { label: 'Digital Gate Pass', icon: '🪪', color: '#7c3aed', bg: '#f5f3ff' },
+  SOS: { label: 'Emergency SOS', icon: '🚨', color: '#dc2626', bg: '#fee2e2' },
+  FEE: { label: 'Fee & Receipt', icon: '💳', color: '#059669', bg: '#ecfdf5' },
+  ADMISSION: { label: 'Hostel Admission', icon: '🏛️', color: '#1d4ed8', bg: '#dbeafe' },
+  NOTICE: { label: 'Official Notice', icon: '📌', color: '#b45309', bg: '#fef3c7' }
 };
+
+function getInitialPermission() {
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  return Notification.permission;
+}
+
+async function triggerOsNotification(title, body, url = '/', tag = 'hostelsync-alert') {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+
+  const options = {
+    body,
+    icon: '/favicon.svg',
+    badge: '/favicon.svg',
+    tag,
+    vibrate: [180, 90, 180],
+    requireInteraction: false,
+    data: { url }
+  };
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, options);
+        return;
+      }
+    }
+  } catch {
+    // Fall back to Window Notification constructor below (desktop browsers)
+  }
+
+  try {
+    const n = new Notification(title, options);
+    n.onclick = () => {
+      window.focus();
+      n.close();
+    };
+  } catch {
+    // Ignore restricted environments
+  }
+}
 
 export default function NotificationCenter({ role = 'STUDENT' }) {
   const { authFetch, user } = useAuth();
+  const navigate = useNavigate();
 
+  const userKey = user?.username || user?.email || 'default';
+  const [activityFeed, setActivityFeed] = useState([]);
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [activeStream, setActiveStream] = useState('ACTIVITY'); // 'ACTIVITY' | 'CIRCULARS'
   const [filter, setFilter] = useState('ALL'); // ALL, UNREAD, URGENT
   const [selectedNotice, setSelectedNotice] = useState(null);
+  const [permState, setPermState] = useState(getInitialPermission);
+  const [toasts, setToasts] = useState([]);
+
   const [readIds, setReadIds] = useState(() => {
     try {
-      const storageKey = `hostelsync_read_notices_${user?.username || user?.email || 'default'}`;
-      const saved = localStorage.getItem(storageKey);
+      const saved = localStorage.getItem(`hostelsync_read_notices_${userKey}`);
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+
+  const [readBroadcastActivityIds, setReadBroadcastActivityIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`hostelsync_read_activity_${userKey}`);
       return saved ? new Set(JSON.parse(saved)) : new Set();
     } catch {
       return new Set();
@@ -32,6 +96,7 @@ export default function NotificationCenter({ role = 'STUDENT' }) {
   });
 
   const dropdownRef = useRef(null);
+  const knownActivityIdsRef = useRef(null);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -48,50 +113,141 @@ export default function NotificationCenter({ role = 'STUDENT' }) {
     };
   }, [isOpen]);
 
-  // Determine endpoint based on role
-  const getEndpoint = useCallback(() => {
+  const getNoticeEndpoint = useCallback(() => {
     const userRole = role?.toUpperCase();
     if (userRole === 'ADMIN') return '/api/admin/notices';
     if (userRole === 'WARDEN') return '/api/warden/notices';
     return '/api/student/notices';
   }, [role]);
 
-  // Fetch notices
-  const fetchNotices = useCallback(async () => {
+  const dismissToast = useCallback((toastId) => {
+    setToasts((prev) => prev.filter((t) => t.key !== toastId));
+  }, []);
+
+  const pushToast = useCallback((item) => {
+    const toastKey = `toast-${item.id}-${item.createdAt || ''}`;
+    setToasts((prev) => {
+      if (prev.some((t) => t.key === toastKey)) return prev;
+      return [{ ...item, key: toastKey }, ...prev].slice(0, 3);
+    });
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.key !== toastKey));
+    }, 6500);
+  }, []);
+
+  const requestDevicePermission = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    try {
+      const result = await Notification.requestPermission();
+      setPermState(result);
+      if (result === 'granted') {
+        await triggerOsNotification(
+          'HostelSync Alerts Enabled',
+          'You will now receive live HostelSync notifications on this device.',
+          '/',
+          'hostelsync-welcome'
+        );
+      }
+    } catch {
+      setPermState(getInitialPermission());
+    }
+  };
+
+  const fetchAllNotifications = useCallback(async () => {
     if (!user) return;
     try {
       setLoading(true);
-      const res = await authFetch(getEndpoint());
-      if (res.ok) {
-        const data = await res.json();
-        setNotices(Array.isArray(data) ? data : []);
+      const [actRes, noticeRes] = await Promise.all([
+        authFetch('/api/notifications').catch(() => null),
+        authFetch(getNoticeEndpoint()).catch(() => null)
+      ]);
+
+      if (actRes && actRes.ok) {
+        const actData = await actRes.json();
+        const items = Array.isArray(actData) ? actData : [];
+        setActivityFeed(items);
+
+        if (knownActivityIdsRef.current === null) {
+          // Initialize baseline seen set quietly on first fetch
+          knownActivityIdsRef.current = new Set(items.map((x) => x.id));
+        } else {
+          const freshItems = items.filter((x) => !knownActivityIdsRef.current.has(x.id));
+          if (freshItems.length > 0) {
+            freshItems.forEach((x) => knownActivityIdsRef.current.add(x.id));
+            // Trigger OS (PC & Mobile) + In-app Toast for up to 3 latest items
+            freshItems.slice(0, 3).forEach((fresh) => {
+              pushToast(fresh);
+              triggerOsNotification(
+                fresh.title,
+                fresh.message,
+                fresh.actionUrl || '/',
+                `hs-act-${fresh.id}`
+              );
+            });
+          }
+        }
+      }
+
+      if (noticeRes && noticeRes.ok) {
+        const noticeData = await noticeRes.json();
+        setNotices(Array.isArray(noticeData) ? noticeData : []);
       }
     } catch (err) {
       console.warn('Failed to fetch notifications:', err);
     } finally {
       setLoading(false);
     }
-  }, [authFetch, getEndpoint, user]);
+  }, [authFetch, getNoticeEndpoint, pushToast, user]);
 
-  // Initial fetch and auto-polling every 30s
+  // Fast 8-second real-time polling while signed in
   useEffect(() => {
-    fetchNotices();
-    const interval = setInterval(fetchNotices, 30000);
+    knownActivityIdsRef.current = null;
+    fetchAllNotifications();
+    const interval = setInterval(fetchAllNotifications, 8000);
     return () => clearInterval(interval);
-  }, [fetchNotices]);
+  }, [fetchAllNotifications]);
 
-  // Save read IDs to localStorage
+  // Save notice read IDs
   const saveReadIds = (newSet) => {
     setReadIds(newSet);
     try {
-      const storageKey = `hostelsync_read_notices_${user?.username || user?.email || 'default'}`;
-      localStorage.setItem(storageKey, JSON.stringify(Array.from(newSet)));
-    } catch (e) {
-      console.error('Failed to save read notices to localStorage', e);
+      localStorage.setItem(`hostelsync_read_notices_${userKey}`, JSON.stringify(Array.from(newSet)));
+    } catch {
+      // Ignore storage errors
     }
   };
 
-  const markAsRead = (id) => {
+  const saveReadActivityIds = (newSet) => {
+    setReadBroadcastActivityIds(newSet);
+    try {
+      localStorage.setItem(`hostelsync_read_activity_${userKey}`, JSON.stringify(Array.from(newSet)));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const isActivityRead = (item) => {
+    if (item.broadcast) return readBroadcastActivityIds.has(item.id);
+    return Boolean(item.read) || readBroadcastActivityIds.has(item.id);
+  };
+
+  const handleClickActivity = async (item) => {
+    if (!isActivityRead(item)) {
+      const next = new Set(readBroadcastActivityIds);
+      next.add(item.id);
+      saveReadActivityIds(next);
+      if (!item.broadcast) {
+        setActivityFeed((prev) => prev.map((x) => (x.id === item.id ? { ...x, read: true } : x)));
+        authFetch(`/api/notifications/${item.id}/read`, { method: 'PATCH' }).catch(() => {});
+      }
+    }
+    setIsOpen(false);
+    if (item.actionUrl) {
+      navigate(item.actionUrl);
+    }
+  };
+
+  const markNoticeAsRead = (id) => {
     if (!readIds.has(id)) {
       const next = new Set(readIds);
       next.add(id);
@@ -100,40 +256,51 @@ export default function NotificationCenter({ role = 'STUDENT' }) {
   };
 
   const markAllAsRead = () => {
-    const next = new Set(readIds);
-    notices.forEach((n) => next.add(n.id));
-    saveReadIds(next);
+    if (activeStream === 'ACTIVITY') {
+      const next = new Set(readBroadcastActivityIds);
+      activityFeed.forEach((a) => next.add(a.id));
+      saveReadActivityIds(next);
+      setActivityFeed((prev) => prev.map((a) => ({ ...a, read: true })));
+      authFetch('/api/notifications/read-all', { method: 'POST' }).catch(() => {});
+    } else {
+      const next = new Set(readIds);
+      notices.forEach((n) => next.add(n.id));
+      saveReadIds(next);
+    }
   };
 
   const handleOpenNotice = (notice) => {
-    markAsRead(notice.id);
+    markNoticeAsRead(notice.id);
     setSelectedNotice(notice);
   };
 
-  // Derived counts
+  const unreadActivityCount = activityFeed.filter((a) => !isActivityRead(a)).length;
   const unreadNotices = notices.filter((n) => !readIds.has(n.id));
-  const unreadCount = unreadNotices.length;
-  const urgentCount = notices.filter((n) => n.priority === 'URGENT' || n.priority === 'IMPORTANT').length;
-  const hasUrgentUnread = unreadNotices.some((n) => n.priority === 'URGENT');
+  const totalUnreadCount = unreadActivityCount + unreadNotices.length;
+  const hasUrgentUnread =
+    unreadNotices.some((n) => n.priority === 'URGENT') ||
+    activityFeed.some((a) => !isActivityRead(a) && a.priority === 'URGENT');
 
-  // Filtered list
+  const filteredActivities = activityFeed.filter((a) => {
+    if (filter === 'UNREAD') return !isActivityRead(a);
+    if (filter === 'URGENT') return a.priority === 'URGENT' || a.priority === 'IMPORTANT';
+    return true;
+  });
+
   const filteredNotices = notices.filter((n) => {
     if (filter === 'UNREAD') return !readIds.has(n.id);
     if (filter === 'URGENT') return n.priority === 'URGENT' || n.priority === 'IMPORTANT';
     return true;
   });
 
-  // Helper for human-readable relative time
   const formatTimeAgo = (dateStr) => {
     if (!dateStr) return '';
     try {
       const date = new Date(dateStr);
-      const now = new Date();
-      const diffMs = now - date;
-      const diffMins = Math.floor(diffMs / (1000 * 60));
-      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
+      const diffMs = Date.now() - date.getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMs / 3600000);
+      const diffDays = Math.floor(diffMs / 86400000);
       if (diffMins < 1) return 'Just now';
       if (diffMins < 60) return `${diffMins}m ago`;
       if (diffHours < 24) return `${diffHours}h ago`;
@@ -152,7 +319,7 @@ export default function NotificationCenter({ role = 'STUDENT' }) {
         type="button"
         className={`btn-notification-bell ${hasUrgentUnread ? 'pulse-urgent' : ''}`}
         onClick={() => setIsOpen((prev) => !prev)}
-        title="Hostel Notifications & Official Circulars"
+        title="Live PC & Mobile Alerts + Hostel Circulars"
         aria-label="Notifications"
         aria-expanded={isOpen}
       >
@@ -169,25 +336,62 @@ export default function NotificationCenter({ role = 'STUDENT' }) {
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
 
-        {unreadCount > 0 && (
-          <span className="notification-badge" aria-label={`${unreadCount} unread notifications`}>
-            {unreadCount > 99 ? '99+' : unreadCount}
+        {totalUnreadCount > 0 && (
+          <span className="notification-badge" aria-label={`${totalUnreadCount} unread notifications`}>
+            {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
           </span>
         )}
       </button>
+
+      {/* Live Floating In-App Toasts + Device Permission CTA */}
+      {toasts.length > 0 && (
+        <div className="notif-toast-stack" role="status" aria-live="polite">
+          {toasts.map((t) => {
+            const meta = CATEGORY_META[t.category] || CATEGORY_META.GENERAL;
+            return (
+              <div key={t.key} className={`notif-toast-card ${t.priority === 'URGENT' ? 'urgent' : ''}`}>
+                <div className="notif-toast-icon" style={{ backgroundColor: meta.bg, color: meta.color }}>
+                  {meta.icon}
+                </div>
+                <div className="notif-toast-content">
+                  <strong>{t.title}</strong>
+                  <p>{t.message}</p>
+                  {permState === 'default' && (
+                    <button
+                      type="button"
+                      className="notif-toast-perm-btn"
+                      onClick={requestDevicePermission}
+                    >
+                      Enable PC / Mobile Popup Alerts
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="notif-toast-close"
+                  onClick={() => dismissToast(t.key)}
+                  aria-label="Dismiss alert"
+                >
+                  &times;
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Dropdown Popover */}
       {isOpen && (
         <div className="notification-dropdown-panel" role="region" aria-label="Notifications Panel">
           <div className="notif-header">
             <div className="notif-header-title">
-              <span className="notif-title-text">Hostel Circulars</span>
-              {unreadCount > 0 && (
-                <span className="notif-unread-pill">{unreadCount} New</span>
+              <span className="notif-title-text">Live Alerts &amp; Circulars</span>
+              {totalUnreadCount > 0 && (
+                <span className="notif-unread-pill">{totalUnreadCount} New</span>
               )}
             </div>
             <div className="notif-header-actions">
-              {unreadCount > 0 && (
+              {(activeStream === 'ACTIVITY' ? unreadActivityCount : unreadNotices.length) > 0 && (
                 <button
                   type="button"
                   className="btn-mark-all-read"
@@ -200,13 +404,71 @@ export default function NotificationCenter({ role = 'STUDENT' }) {
               <button
                 type="button"
                 className="btn-refresh-notif"
-                onClick={fetchNotices}
+                onClick={fetchAllNotifications}
                 disabled={loading}
-                title="Refresh notices"
+                title="Refresh notifications"
               >
                 🔄
               </button>
             </div>
+          </div>
+
+          {/* Device (PC & Mobile) Push Permission Banner */}
+          <div className="notif-device-bar">
+            {permState === 'granted' ? (
+              <div className="notif-device-row granted">
+                <span>✓ PC &amp; Mobile Alerts ON</span>
+                <button
+                  type="button"
+                  className="notif-device-btn test"
+                  onClick={() =>
+                    triggerOsNotification(
+                      'HostelSync Test Notification',
+                      'Live Mobile & PC alerts are active for your account.',
+                      '/',
+                      'hostelsync-test'
+                    )
+                  }
+                >
+                  Send Test Alert
+                </button>
+              </div>
+            ) : permState === 'denied' ? (
+              <div className="notif-device-row denied">
+                <span>Browser alerts blocked — enable in site settings lock icon</span>
+              </div>
+            ) : permState === 'default' ? (
+              <div className="notif-device-row prompt">
+                <span>Get instant alerts on PC &amp; Mobile</span>
+                <button
+                  type="button"
+                  className="notif-device-btn enable"
+                  onClick={requestDevicePermission}
+                >
+                  Allow Alerts
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Primary Stream Switcher: Activity vs Circulars */}
+          <div className="notif-stream-tabs">
+            <button
+              type="button"
+              className={`stream-tab ${activeStream === 'ACTIVITY' ? 'active' : ''}`}
+              onClick={() => setActiveStream('ACTIVITY')}
+            >
+              Live Activity ({activityFeed.length})
+              {unreadActivityCount > 0 && <span className="mini-dot">{unreadActivityCount}</span>}
+            </button>
+            <button
+              type="button"
+              className={`stream-tab ${activeStream === 'CIRCULARS' ? 'active' : ''}`}
+              onClick={() => setActiveStream('CIRCULARS')}
+            >
+              Circulars ({notices.length})
+              {unreadNotices.length > 0 && <span className="mini-dot">{unreadNotices.length}</span>}
+            </button>
           </div>
 
           {/* Filter Pills */}
@@ -216,27 +478,75 @@ export default function NotificationCenter({ role = 'STUDENT' }) {
               className={`filter-chip ${filter === 'ALL' ? 'active' : ''}`}
               onClick={() => setFilter('ALL')}
             >
-              All ({notices.length})
+              All
             </button>
             <button
               type="button"
               className={`filter-chip ${filter === 'UNREAD' ? 'active' : ''}`}
               onClick={() => setFilter('UNREAD')}
             >
-              Unread ({unreadCount})
+              Unread
             </button>
             <button
               type="button"
               className={`filter-chip ${filter === 'URGENT' ? 'active' : ''}`}
               onClick={() => setFilter('URGENT')}
             >
-              ⚠️ Urgent ({urgentCount})
+              ⚠️ Urgent
             </button>
           </div>
 
-          {/* Notification List */}
+          {/* Feed Body */}
           <div className="notif-list-container">
-            {loading && notices.length === 0 ? (
+            {activeStream === 'ACTIVITY' ? (
+              loading && activityFeed.length === 0 ? (
+                <div className="notif-empty-state">
+                  <span className="notif-spinner"></span>
+                  <span>Checking live updates...</span>
+                </div>
+              ) : filteredActivities.length === 0 ? (
+                <div className="notif-empty-state">
+                  <span className="empty-icon">🔔</span>
+                  <p className="empty-title">No activity alerts yet.</p>
+                  <p className="empty-sub">
+                    Complaint resolutions, gate passes, fee receipts, SOS &amp; admission updates appear here in real time.
+                  </p>
+                </div>
+              ) : (
+                filteredActivities.map((item) => {
+                  const isRead = isActivityRead(item);
+                  const meta = CATEGORY_META[item.category] || CATEGORY_META.GENERAL;
+                  const isUrgent = item.priority === 'URGENT';
+                  return (
+                    <div
+                      key={`act-${item.id}`}
+                      className={`notif-item ${!isRead ? 'unread' : ''} ${isUrgent ? 'item-urgent' : ''}`}
+                      onClick={() => handleClickActivity(item)}
+                    >
+                      {!isRead && <span className="unread-dot" title="Unread update"></span>}
+                      <div className="notif-cat-avatar" style={{ backgroundColor: meta.bg, color: meta.color }}>
+                        {meta.icon}
+                      </div>
+                      <div className="notif-item-body">
+                        <div className="notif-item-top">
+                          <span className="notif-cat-badge" style={{ color: meta.color, backgroundColor: meta.bg }}>
+                            {meta.label}
+                          </span>
+                          {isUrgent && <span className="badge-priority-urgent">🚨 URGENT</span>}
+                          <span className="notif-time">{formatTimeAgo(item.createdAt)}</span>
+                        </div>
+                        <h4 className="notif-item-title">{item.title}</h4>
+                        <p className="notif-item-snippet">{item.message}</p>
+                        <div className="notif-item-footer">
+                          <span className="notif-author">By {item.actorName || 'HostelSync'}</span>
+                          <span className="notif-audience-pill">Open &rarr;</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )
+            ) : loading && notices.length === 0 ? (
               <div className="notif-empty-state">
                 <span className="notif-spinner"></span>
                 <span>Checking for circulars...</span>
@@ -244,13 +554,7 @@ export default function NotificationCenter({ role = 'STUDENT' }) {
             ) : filteredNotices.length === 0 ? (
               <div className="notif-empty-state">
                 <span className="empty-icon">📭</span>
-                <p className="empty-title">
-                  {filter === 'UNREAD'
-                    ? 'All caught up! No unread circulars.'
-                    : filter === 'URGENT'
-                    ? 'No urgent notices at this time.'
-                    : 'No notices posted yet.'}
-                </p>
+                <p className="empty-title">No notices match this filter.</p>
                 <p className="empty-sub">Official campus announcements and directives will appear here.</p>
               </div>
             ) : (
@@ -404,4 +708,3 @@ export default function NotificationCenter({ role = 'STUDENT' }) {
     </div>
   );
 }
-

@@ -19,18 +19,21 @@ public class NoticeService {
     private final StudentRepository studentRepository;
     private final HostelRepository hostelRepository;
     private final RoomAllocationRepository roomAllocationRepository;
+    private final PortalNotificationService notificationService;
 
     public NoticeService(
             HostelNoticeRepository noticeRepository,
             UserRepository userRepository,
             StudentRepository studentRepository,
             HostelRepository hostelRepository,
-            RoomAllocationRepository roomAllocationRepository) {
+            RoomAllocationRepository roomAllocationRepository,
+            PortalNotificationService notificationService) {
         this.noticeRepository = noticeRepository;
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.hostelRepository = hostelRepository;
         this.roomAllocationRepository = roomAllocationRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -82,6 +85,28 @@ public class NoticeService {
         notice.setHostel(hostel);
 
         HostelNotice saved = noticeRepository.save(notice);
+        String priority = saved.getPriority() != null ? saved.getPriority().name() : "NORMAL";
+        String authorName = user.getFullName() != null ? user.getFullName() : "Hostel Administration";
+        notificationService.notifyRole(
+                Role.STUDENT,
+                "NOTICE",
+                priority,
+                "Notice: " + saved.getTitle(),
+                saved.getContent(),
+                "/student",
+                authorName
+        );
+        if (user.getRole() == Role.ADMIN) {
+            notificationService.notifyRole(
+                    Role.WARDEN,
+                    "NOTICE",
+                    priority,
+                    "Official Circular: " + saved.getTitle(),
+                    saved.getContent(),
+                    "/warden",
+                    authorName
+            );
+        }
         return mapToDto(saved);
     }
 

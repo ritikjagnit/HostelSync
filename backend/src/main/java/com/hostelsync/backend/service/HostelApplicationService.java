@@ -38,6 +38,7 @@ public class HostelApplicationService {
     private final RoomAllocationRepository roomAllocationRepository;
     private final PasswordEncoder passwordEncoder;
     private final CredentialEmailService credentialEmailService;
+    private final PortalNotificationService notificationService;
 
     public HostelApplicationService(
             HostelApplicationRepository applicationRepository,
@@ -48,7 +49,8 @@ public class HostelApplicationService {
             RoomRepository roomRepository,
             RoomAllocationRepository roomAllocationRepository,
             PasswordEncoder passwordEncoder,
-            CredentialEmailService credentialEmailService) {
+            CredentialEmailService credentialEmailService,
+            PortalNotificationService notificationService) {
         this.applicationRepository = applicationRepository;
         this.cycleConfigRepository = cycleConfigRepository;
         this.hostelRepository = hostelRepository;
@@ -58,6 +60,7 @@ public class HostelApplicationService {
         this.roomAllocationRepository = roomAllocationRepository;
         this.passwordEncoder = passwordEncoder;
         this.credentialEmailService = credentialEmailService;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -112,6 +115,13 @@ public class HostelApplicationService {
         );
 
         HostelApplication saved = applicationRepository.save(application);
+        notificationService.notifyStaff(
+                "ADMISSION",
+                "NORMAL",
+                "New Hostel Application: " + saved.getApplicationNumber(),
+                saved.getFullName() + " (" + saved.getCourse() + ", " + saved.getMeritPercentage() + "%) applied.",
+                saved.getFullName()
+        );
         return mapToResponseDto(saved);
     }
 
@@ -363,6 +373,16 @@ public class HostelApplicationService {
         app.setReviewedAt(LocalDateTime.now());
 
         HostelApplication saved = applicationRepository.save(app);
+
+        notificationService.notifyUser(
+                linkedUser,
+                "ADMISSION",
+                "NORMAL",
+                "Welcome to " + hostel.getName() + "! Room " + room.getRoomNumber() + " Confirmed",
+                "Your admission (" + saved.getApplicationNumber() + ") is complete. Room " + room.getRoomNumber() + " (Floor " + room.getFloor() + ") is active.",
+                "/student",
+                reviewerUsername
+        );
 
         CredentialEmailService.EmailDispatchResult emailResult = credentialEmailService.sendAdmissionCredentials(
                 email,

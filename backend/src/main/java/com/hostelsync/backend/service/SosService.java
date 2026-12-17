@@ -21,18 +21,21 @@ public class SosService {
     private final UserRepository userRepository;
     private final RoomAllocationRepository roomAllocationRepository;
     private final HostelRepository hostelRepository;
+    private final PortalNotificationService notificationService;
 
     public SosService(
             SosAlertRepository sosAlertRepository,
             StudentRepository studentRepository,
             UserRepository userRepository,
             RoomAllocationRepository roomAllocationRepository,
-            HostelRepository hostelRepository) {
+            HostelRepository hostelRepository,
+            PortalNotificationService notificationService) {
         this.sosAlertRepository = sosAlertRepository;
         this.studentRepository = studentRepository;
         this.userRepository = userRepository;
         this.roomAllocationRepository = roomAllocationRepository;
         this.hostelRepository = hostelRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -60,6 +63,14 @@ public class SosService {
         alert.setStatus(SosStatus.ACTIVE);
 
         SosAlert saved = sosAlertRepository.save(alert);
+        String sName = student.getUser() != null ? student.getUser().getFullName() : student.getEnrollmentNumber();
+        notificationService.notifyStaff(
+                "SOS",
+                "URGENT",
+                "EMERGENCY SOS ALERT — " + hostel.getName() + " (Room " + roomNum + ")",
+                sName + " (" + dto.alertType() + "): " + saved.getDescription(),
+                sName
+        );
         return mapToDto(saved);
     }
 
@@ -109,7 +120,24 @@ public class SosService {
             alert.setResolutionNotes(dto.resolutionNotes().trim());
         }
 
-        return mapToDto(sosAlertRepository.save(alert));
+        SosAlert saved = sosAlertRepository.save(alert);
+        User studentUser = saved.getStudent() != null ? saved.getStudent().getUser() : null;
+        if (studentUser != null) {
+            String actor = responder != null ? responder.getFullName() : "Hostel Administration";
+            String notes = saved.getResolutionNotes() != null && !saved.getResolutionNotes().isBlank()
+                    ? " — " + saved.getResolutionNotes()
+                    : "";
+            notificationService.notifyUser(
+                    studentUser,
+                    "SOS",
+                    "IMPORTANT",
+                    "SOS Alert " + saved.getStatus().name(),
+                    "Response from " + actor + notes,
+                    "/student",
+                    actor
+            );
+        }
+        return mapToDto(saved);
     }
 
     @Transactional(readOnly = true)
