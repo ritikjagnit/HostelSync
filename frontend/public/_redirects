@@ -1,5 +1,5 @@
-# Cloudflare Pages API Proxy to Live Render Backend
-/api/*  https://hostelsync-backend-o54z.onrender.com/api/:splat  200
+# Cloudflare Pages API Proxy to Live Railway Backend
+/api/*  https://hostelsync-backend-production.up.railway.app/api/:splat  200
 
 # Cloudflare Pages SPA Routing
 /*      /index.html                                              200
