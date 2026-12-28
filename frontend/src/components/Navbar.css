@@ -195,33 +195,44 @@
     display: none;
   }
   .brand-title {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
   }
   .brand-logo-container {
-    width: 2.2rem;
-    height: 2.2rem;
+    width: 2.05rem;
+    height: 2.05rem;
+  }
+  .navbar-brand {
+    gap: 0.5rem;
   }
   .navbar-container {
-    height: 3.75rem;
-    gap: 0.5rem;
+    height: 3.65rem;
+    gap: 0.4rem;
   }
   .navbar-actions {
-    gap: 0.5rem;
+    gap: 0.35rem;
+  }
+  .navbar-actions > .nav-link:not(.nav-portal-link) {
+    display: none;
   }
   .navbar-auth-group {
-    gap: 0.45rem;
+    gap: 0.35rem;
   }
   .navbar-user-chip {
     display: none;
   }
   .nav-portal-link {
     padding: 0.3rem 0.55rem;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .btn-navbar-sos {
+    padding: 0.28rem 0.5rem;
+    font-size: 0.7rem;
     white-space: nowrap;
   }
   .navbar-actions .btn-sm {
-    padding: 0.35rem 0.6rem;
-    font-size: 0.75rem;
+    padding: 0.32rem 0.52rem;
+    font-size: 0.72rem;
     white-space: nowrap;
   }
 }

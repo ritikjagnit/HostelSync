@@ -869,3 +869,51 @@
     border: 2px solid #000000;
   }
 }
+
+@media (max-width: 768px) {
+  .gatepass-header-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.2rem;
+  }
+  .gatepass-header-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+  .btn-apply-pass,
+  .btn-scanner-toggle {
+    width: 100%;
+    justify-content: center;
+  }
+  .gatepass-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .gatepass-toolbar {
+    padding: 0.85rem;
+  }
+  .toolbar-search {
+    min-width: 0;
+    width: 100%;
+  }
+  .toolbar-actions {
+    width: 100%;
+  }
+  .gatepass-select {
+    width: 100%;
+  }
+  .gatepass-cards-grid {
+    grid-template-columns: 1fr;
+  }
+  .gatepass-modal-dialog {
+    padding: 1.25rem;
+  }
+  .gatepass-modal-dialog .form-row {
+    flex-direction: column;
+  }
+  .pass-footer-signs {
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+  }
+}

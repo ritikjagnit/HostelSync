@@ -694,6 +694,18 @@
   .gov-facilities-grid {
     grid-template-columns: 1fr;
   }
+
+  .gov-rules-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gov-admin-contact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gov-contact-card {
+    padding: 1.25rem;
+  }
 }
 
 /* 4. ONLINE ADMISSIONS PROCEDURE STYLING */

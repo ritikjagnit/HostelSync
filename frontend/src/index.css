@@ -385,3 +385,17 @@ body {
   border-radius: 50%;
   background: #3b82f6;
 }
+
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+/* Mobile-First Container Padding */
+@media (max-width: 640px) {
+  .container {
+    padding-left: 0.85rem;
+    padding-right: 0.85rem;
+  }
+}
