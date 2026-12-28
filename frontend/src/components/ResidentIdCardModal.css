@@ -238,18 +238,29 @@
 
 /* Print Media Query */
 @media print {
-  body * {
-    visibility: hidden;
+  .id-card-modal-overlay {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
   }
-  #printable-resident-id-card, #printable-resident-id-card * {
-    visibility: visible;
+  .id-card-modal-dialog {
+    position: static !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    padding: 0 !important;
   }
   #printable-resident-id-card {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    box-shadow: none;
+    position: static !important;
+    transform: none !important;
+    margin: 16mm auto !important;
+    box-shadow: none !important;
   }
   .no-print {
     display: none !important;

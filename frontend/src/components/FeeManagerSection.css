@@ -945,23 +945,31 @@
    9. Print Media Stylesheet
    =================================================================== */
 @media print {
-  body * {
-    visibility: hidden;
+  .fee-modal-overlay {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
   }
-  .printable-receipt, .printable-receipt *,
-  .printable-noc, .printable-noc * {
-    visibility: visible;
+  .fee-modal-dialog {
+    position: static !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
   }
   .printable-receipt, .printable-noc {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    margin: 0;
-    padding: 24px;
-    border: 2px solid #000000;
-    box-shadow: none;
-    background: #ffffff;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    border: 2px solid #000000 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
   }
   .no-print {
     display: none !important;

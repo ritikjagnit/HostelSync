@@ -520,24 +520,20 @@
 
 /* Print Rules */
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  .door-qr-modal-overlay,
-  .door-qr-modal-container,
-  .door-badges-grid,
-  .door-badges-grid * {
-    visibility: visible;
-  }
   .door-qr-modal-overlay {
-    position: static;
-    background: transparent;
-    padding: 0;
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
   }
   .door-qr-modal-container {
-    box-shadow: none;
-    max-width: 100%;
-    border-radius: 0;
+    position: static !important;
+    box-shadow: none !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
   }
   .door-qr-header,
   .door-qr-tabs,

@@ -399,3 +399,108 @@ body {
     padding-right: 0.85rem;
   }
 }
+
+/* ===================================================================
+   Unified Chromium-Safe PDF & Print Layout Engine
+   Prevents blank pages caused by fixed overlays, overflow-x: hidden,
+   or conflicting visibility: hidden rules across modal stylesheets.
+   =================================================================== */
+@media print {
+  @page {
+    margin: 10mm;
+    size: auto;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body,
+  #root,
+  .app-layout,
+  .main-content,
+  .container {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    transform: none !important;
+  }
+
+  /* Always hide non-printable UI chrome */
+  footer,
+  .site-footer,
+  .portal-nav-rail,
+  .portal-tabs-mobile,
+  .mobile-bottom-nav,
+  .wp-sidebar,
+  .wp-admin-bar,
+  .notif-toast-stack,
+  .no-print,
+  .adm-no-print,
+  .modal-actions,
+  .receipt-modal-actions,
+  .noc-actions,
+  .adm-success-actions,
+  .adm-form-footer,
+  .modal-close,
+  .btn-close-modal,
+  .adm-close-btn,
+  .pml-close-btn {
+    display: none !important;
+  }
+
+  header#main-header:not(:has(.notif-modal-backdrop)) {
+    display: none !important;
+  }
+
+  /* When printing Official Circular inside Navbar */
+  body:has(.notif-modal-backdrop) main.main-content {
+    display: none !important;
+  }
+  header#main-header:has(.notif-modal-backdrop) *:not(:has(.notif-modal-backdrop)):not(.notif-modal-backdrop, .notif-modal-backdrop *) {
+    display: none !important;
+  }
+
+  /* When any printable modal is open in main-content, render ONLY that modal cleanly at top of Page 1 */
+  body:has(.fee-modal-overlay, .print-pass-modal, .id-card-modal-overlay, .room-qr-modal-overlay, .door-qr-modal-overlay, .audit-modal-backdrop, .pml-backdrop, .adm-modal-backdrop) .main-content *:not(:has(.fee-modal-overlay, .print-pass-modal, .id-card-modal-overlay, .room-qr-modal-overlay, .door-qr-modal-overlay, .audit-modal-backdrop, .pml-backdrop, .adm-modal-backdrop)):not(.fee-modal-overlay, .fee-modal-overlay *, .print-pass-modal, .print-pass-modal *, .id-card-modal-overlay, .id-card-modal-overlay *, .room-qr-modal-overlay, .room-qr-modal-overlay *, .door-qr-modal-overlay, .door-qr-modal-overlay *, .audit-modal-backdrop, .audit-modal-backdrop *, .pml-backdrop, .pml-backdrop *, .adm-modal-backdrop, .adm-modal-backdrop *) {
+    display: none !important;
+  }
+
+  /* Collapse parent portal grids/wrappers so modal sits flush at top of page */
+  body:has(.fee-modal-overlay, .print-pass-modal, .id-card-modal-overlay, .room-qr-modal-overlay, .door-qr-modal-overlay, .audit-modal-backdrop, .pml-backdrop, .adm-modal-backdrop) .student-portal-shell,
+  body:has(.fee-modal-overlay, .print-pass-modal, .id-card-modal-overlay, .room-qr-modal-overlay, .door-qr-modal-overlay, .audit-modal-backdrop, .pml-backdrop, .adm-modal-backdrop) .portal-main-workspace,
+  body:has(.fee-modal-overlay, .print-pass-modal, .id-card-modal-overlay, .room-qr-modal-overlay, .door-qr-modal-overlay, .audit-modal-backdrop, .pml-backdrop, .adm-modal-backdrop) .wp-shell,
+  body:has(.fee-modal-overlay, .print-pass-modal, .id-card-modal-overlay, .room-qr-modal-overlay, .door-qr-modal-overlay, .audit-modal-backdrop, .pml-backdrop, .adm-modal-backdrop) .wp-content-area {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  .pml-backdrop,
+  .pml-dialog,
+  .notif-modal-backdrop,
+  .notif-modal-card {
+    position: static !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+  }
+}

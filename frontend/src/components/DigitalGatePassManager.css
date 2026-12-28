@@ -853,20 +853,30 @@
 }
 
 @media print {
-  body * {
-    visibility: hidden;
+  .modal-overlay {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
   }
-  .printable-pass-container, .printable-pass-container * {
-    visibility: visible;
+  .print-pass-modal {
+    position: static !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
   }
   .printable-pass-container {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    margin: 0;
-    padding: 24px;
-    border: 2px solid #000000;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    border: 2px solid #000000 !important;
+    background: #ffffff !important;
   }
 }
 

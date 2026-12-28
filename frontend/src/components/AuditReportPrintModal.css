@@ -427,34 +427,29 @@
 
 /* Print Specific Rules */
 @media print {
-  body * {
-    visibility: hidden;
-  }
   .no-print {
     display: none !important;
   }
   .audit-modal-backdrop {
-    position: absolute !important;
-    inset: 0 !important;
-    background: none !important;
+    position: static !important;
+    background: #ffffff !important;
     padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
   }
   .audit-modal-card {
     border: none !important;
     box-shadow: none !important;
     max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
     background: #ffffff !important;
     margin: 0 !important;
-  }
-  .audit-printable-sheet,
-  .audit-printable-sheet * {
-    visibility: visible;
+    padding: 0 !important;
   }
   .audit-printable-sheet {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
+    position: static !important;
+    width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
     box-shadow: none !important;

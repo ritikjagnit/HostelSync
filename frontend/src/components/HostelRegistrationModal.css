@@ -639,25 +639,39 @@
 }
 
 @media print {
-  body * {
-    visibility: hidden;
+  .adm-modal-backdrop {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .adm-modal-card,
+  .adm-modal-dialog {
+    position: static !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
   }
   .adm-slip-printable,
-  .adm-slip-printable * {
-    visibility: visible;
-  }
-  .adm-slip-printable {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 100%;
+  .adm-creds-printable {
+    position: static !important;
+    width: 100% !important;
     border: 2px solid #0a2540 !important;
     box-shadow: none !important;
+    background: #ffffff !important;
+    padding: 16px !important;
   }
   .adm-slip-print-banner {
     display: flex !important;
   }
-  .adm-no-print {
+  .adm-no-print,
+  .adm-success-actions,
+  .adm-close-btn {
     display: none !important;
   }
 }
