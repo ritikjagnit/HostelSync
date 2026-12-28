@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import ImageWithFallback from '../components/ImageWithFallback';
 import StudentComplaintSection from '../components/StudentComplaintSection';
@@ -43,18 +43,143 @@ function getCurrentYearMonth() {
   return `${year}-${month}`;
 }
 
+function getGreetingByHour() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good Morning';
+  if (hour < 17) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
+function getTodayDayKey() {
+  const dayNames = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+  return dayNames[new Date().getDay()];
+}
+
+function getCurrentMealSlot() {
+  const hour = new Date().getHours();
+  if (hour < 10) return 'breakfast';
+  if (hour < 15) return 'lunch';
+  if (hour < 18) return 'snacks';
+  return 'dinner';
+}
+
+const FALLBACK_TODAY_MENU = {
+  MONDAY: { breakfast: 'Kanda Poha, Sprouted Moong & Masala Chai', lunch: 'Roti, Dal Tadka, Aloo Gobhi Matar & Rice', snacks: 'Ginger Tea & Khari Biscuits', dinner: 'Chapati, Shev Bhaji, Varan Bhat & Gulab Jamun' },
+  TUESDAY: { breakfast: 'Steamed Idli Sambhar, Chutney & Coffee/Tea', lunch: 'Phulka, Chana Masala, Jeera Rice & Raita', snacks: 'Masala Chai & Bhakarwadi', dinner: 'Bhakri/Chapati, Baingan Bharta, Dal & Besan Ladoo' },
+  WEDNESDAY: { breakfast: 'Rava Upma with Peanuts & Tea/Milk', lunch: 'Butter Roti, Paneer Butter Masala, Dal & Pulao', snacks: 'Masala Chai & Batata Vada', dinner: 'Chapati, Methi Aloo, Dal Tadka & Fruit Salad' },
+  THURSDAY: { breakfast: 'Sabudana Khichdi, Curd & Tea/Milk', lunch: 'Chapati, Rajma Masala, Palak Dal & Rice', snacks: 'Ginger Tea & Kanda Bhaji', dinner: 'Phulka, Matar Paneer, Dal Fry & Kheer' },
+  FRIDAY: { breakfast: 'Kolhapuri Misal Pav & Masala Chai', lunch: 'Chapati, Bhindi Fry, Dal/Kadi & Rice', snacks: 'Tea & Cream Toast Biscuits', dinner: 'Roti, Dum Aloo, Dal Tadka & Jalebi' },
+  SATURDAY: { breakfast: 'Medu Vada & Uttapam with Sambhar', lunch: 'Chapati, Veg Kolhapuri, Dal & Lemon Rice', snacks: 'Masala Tea & Veg Samosa', dinner: 'Poori, Aloo Bhaji, Dal & Shrikhand' },
+  SUNDAY: { breakfast: 'Stuffed Aloo Paratha, Butter & Curd', lunch: 'Sunday Feast: Paneer Angara, Biryani & Gulab Jamun', snacks: 'Evening Tea & Mysore Pak', dinner: 'Phulka, Malai Kofta, Dal & Fruit Custard' }
+};
+
+const TAB_GUIDES = {
+  'my-room': {
+    title: 'My Room & Bed Details',
+    subtitle: 'Check your allotted hostel wing, bed capacity, roommates count, and print your Room QR poster.',
+    steps: [
+      'Review your Room Number, Floor, and Hostel Building at the top.',
+      'Check vacant beds in your room if expecting a new roommate.',
+      'Use "Print Room QR Door Poster" to stick a clean QR ID sheet on your room door.'
+    ]
+  },
+  gatepass: {
+    title: 'Gate Pass (Going Out / Home Visit)',
+    subtitle: 'Apply digitally before stepping out of campus and show the approved QR pass at the main gate.',
+    steps: [
+      'Tap "+ Apply for Gate Pass", pick Outing or Home Visit, and enter your return time.',
+      'Once your Warden approves, you will get an alert and QR pass code.',
+      'Show the approved slip or pass number to security while exiting and returning.'
+    ]
+  },
+  mess: {
+    title: 'Weekly Mess Menu & Meal Rating',
+    subtitle: 'See what is cooking today for Breakfast, Lunch, Snacks & Dinner, plus rate food quality.',
+    steps: [
+      'Switch between Monday to Sunday tabs to view the full vegetarian meal timetable.',
+      'Tap "Rate Meal" after eating to send hygiene & taste feedback straight to the Mess Committee.'
+    ]
+  },
+  fees: {
+    title: 'Fees, Receipts & No-Dues (NOC)',
+    subtitle: 'Check pending hostel rent/mess dues, download official receipts, and view your NOC status.',
+    steps: [
+      'Check "Pending Dues" at the top to see any unpaid hostel challan or rent.',
+      'After payment verification by the hostel office, click "View Receipt" to print/save PDF.',
+      'Once all dues are ₹0, your No-Dues Clearance (NOC) turns Eligible for semester sign-off.'
+    ]
+  },
+  notices: {
+    title: 'Official Notices & Circulars',
+    subtitle: 'Read pinned hostel circulars, exam quiet-hour rules, fee deadlines, and event updates.',
+    steps: [
+      'Pinned urgent circulars always stay at the top.',
+      'Use category filters (Mess, Discipline, Event) or search keywords to find older notices fast.'
+    ]
+  },
+  complaints: {
+    title: 'Report a Room / Hostel Problem',
+    subtitle: 'Log electrical, plumbing, carpentry, Wi-Fi, or cleaning complaints with live status tracking.',
+    steps: [
+      'Click "+ Raise Complaint", choose the problem category (Fan, Tap, Wi-Fi, etc.), and room number.',
+      'Track whether your ticket is Pending, In Progress, or Resolved — you get notified when fixed!'
+    ]
+  },
+  attendance: {
+    title: 'Night Roll Call & Attendance',
+    subtitle: 'Monitor your monthly hostel attendance percentage (minimum 75% required).',
+    steps: [
+      'Pick any month at the top right to see Present, Absent, and Sanctioned Leave days.',
+      'Approved home-visit Gate Passes count as Authorized Leave instead of unexcused absence.'
+    ]
+  },
+  allocations: {
+    title: 'Hostel & Room History',
+    subtitle: 'Audit log of every hostel room assigned to your enrollment across semesters.',
+    steps: [
+      'Verify your past check-in and checkout dates.',
+      'Use "Refresh Records" if your warden just updated your semester room shift.'
+    ]
+  },
+  profile: {
+    title: 'My Profile & Contact Phone',
+    subtitle: 'Keep your emergency contact phone updated and download your Smart Resident ID card.',
+    steps: [
+      'Use "Edit Phone" if you changed your mobile number so wardens and alerts reach you.',
+      'Academic details (Enrollment, Branch, Sem) are synced directly with Polytechnic Student Section.'
+    ]
+  }
+};
+
 export default function StudentPortal() {
   const { user, logout, authFetch } = useAuth();
 
   // Tab State: 'overview' | 'my-room' | 'gatepass' | 'mess' | 'fees' | 'notices' | 'complaints' | 'attendance' | 'allocations' | 'profile'
   const [activeTab, setActiveTab] = useState('overview');
+  const [navSearch, setNavSearch] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showTabGuide, setShowTabGuide] = useState(false);
+  const [helpGuideOpen, setHelpGuideOpen] = useState(false);
 
-  // Data States
+  // Core Data States
   const [dashboardData, setDashboardData] = useState(null);
   const [allocations, setAllocations] = useState([]);
   const [loadingDashboard, setLoadingDashboard] = useState(true);
   const [loadingAllocations, setLoadingAllocations] = useState(false);
   const [sosModalOpen, setSosModalOpen] = useState(false);
+
+  // Overview Live Snapshot States (non-blocking summaries for Student Home)
+  const [overviewSnapshot, setOverviewSnapshot] = useState({
+    pendingFeeAmount: 0,
+    pendingFeeCount: 0,
+    activePassesCount: 0,
+    openComplaintsCount: 0,
+    latestNotices: [],
+    noticesCount: 0,
+    attendanceRate: null,
+    todayMenu: null,
+    loaded: false
+  });
 
   // Attendance States
   const [selectedMonth, setSelectedMonth] = useState(getCurrentYearMonth());
@@ -71,7 +196,7 @@ export default function StudentPortal() {
   const [phoneInput, setPhoneInput] = useState('');
   const [savingPhone, setSavingPhone] = useState(false);
 
-  // Advanced Features Modals
+  // Modals
   const [idCardModalOpen, setIdCardModalOpen] = useState(false);
   const [roomQrModalOpen, setRoomQrModalOpen] = useState(false);
 
@@ -84,7 +209,7 @@ export default function StudentPortal() {
     setFeedbackError('');
   };
 
-  // Load Dashboard Data
+  // Load Primary Dashboard Data
   const loadDashboard = useCallback(() => {
     let isMounted = true;
     authFetch('/api/student/dashboard')
@@ -106,6 +231,64 @@ export default function StudentPortal() {
       .finally(() => {
         if (isMounted) setLoadingDashboard(false);
       });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [authFetch]);
+
+  // Load Live Overview Snapshot (non-blocking)
+  const loadOverviewSnapshot = useCallback(() => {
+    let isMounted = true;
+    const todayKey = getTodayDayKey();
+    const currentMonth = getCurrentYearMonth();
+
+    Promise.allSettled([
+      authFetch('/api/student/fees').then((r) => (r.ok ? r.json() : [])),
+      authFetch('/api/student/gatepass').then((r) => (r.ok ? r.json() : [])),
+      authFetch('/api/student/complaints').then((r) => (r.ok ? r.json() : [])),
+      authFetch('/api/student/notices').then((r) => (r.ok ? r.json() : [])),
+      authFetch(`/api/student/attendance/summary?month=${currentMonth}`).then((r) => (r.ok ? r.json() : null)),
+      authFetch('/api/student/mess/menu').then((r) => (r.ok ? r.json() : []))
+    ]).then((results) => {
+      if (!isMounted) return;
+      const fees = results[0].status === 'fulfilled' && Array.isArray(results[0].value) ? results[0].value : [];
+      const passes = results[1].status === 'fulfilled' && Array.isArray(results[1].value) ? results[1].value : [];
+      const complaints = results[2].status === 'fulfilled' && Array.isArray(results[2].value) ? results[2].value : [];
+      const notices = results[3].status === 'fulfilled' && Array.isArray(results[3].value) ? results[3].value : [];
+      const attSummary = results[4].status === 'fulfilled' ? results[4].value : null;
+      const menuList = results[5].status === 'fulfilled' && Array.isArray(results[5].value) ? results[5].value : [];
+
+      const unpaidFees = fees.filter((f) => f.status !== 'PAID' && f.status !== 'WAIVED');
+      const pendingFeeAmount = unpaidFees.reduce((sum, f) => {
+        const due = Number(f.amount || 0) - Number(f.paidAmount || 0);
+        return sum + (due > 0 ? due : 0);
+      }, 0);
+
+      const activePassesCount = passes.filter((p) =>
+        ['PENDING', 'APPROVED', 'OUT_OF_CAMPUS'].includes(p.status)
+      ).length;
+
+      const openComplaintsCount = complaints.filter((c) =>
+        ['OPEN', 'PENDING', 'IN_PROGRESS'].includes(c.status)
+      ).length;
+
+      const matchedMenu = menuList.find((m) => String(m.dayOfWeek).toUpperCase() === todayKey) || null;
+
+      setOverviewSnapshot({
+        pendingFeeAmount,
+        pendingFeeCount: unpaidFees.length,
+        activePassesCount,
+        openComplaintsCount,
+        latestNotices: notices.slice(0, 2),
+        noticesCount: notices.length,
+        attendanceRate: attSummary && typeof attSummary.attendancePercentage === 'number'
+          ? attSummary.attendancePercentage
+          : null,
+        todayMenu: matchedMenu || FALLBACK_TODAY_MENU[todayKey],
+        loaded: true
+      });
+    });
 
     return () => {
       isMounted = false;
@@ -200,18 +383,29 @@ export default function StudentPortal() {
   // Initial Load
   useEffect(() => {
     const cleanupDashboard = loadDashboard();
-    return cleanupDashboard;
-  }, [loadDashboard]);
+    const cleanupSnapshot = loadOverviewSnapshot();
+    return () => {
+      cleanupDashboard();
+      cleanupSnapshot();
+    };
+  }, [loadDashboard, loadOverviewSnapshot]);
 
   // Tab Switch Handler
   const handleTabChange = (tab) => {
     clearFeedback();
     setActiveTab(tab);
+    setShowTabGuide(false);
+    setMobileMenuOpen(false);
     if (tab === 'allocations') {
       loadAllocations();
     } else if (tab === 'attendance') {
       loadAttendanceSummary(selectedMonth);
       loadAttendanceHistory(historyDateFrom, historyDateTo, historyFilterStatus);
+    } else if (tab === 'overview') {
+      loadOverviewSnapshot();
+    }
+    if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -283,21 +477,173 @@ export default function StudentPortal() {
   const profile = dashboardData?.profile;
   const currentRoom = dashboardData?.currentRoom;
   const roomAllocated = dashboardData?.roomAllocated;
+  const displayName = profile?.fullName || user?.fullName || 'Student Resident';
+  const firstName = displayName.split(' ')[0];
+  const todayDayKey = getTodayDayKey();
+  const currentMealSlot = getCurrentMealSlot();
+
+  // Structured Nav Registry for Easy Search & Clean Grouping
+  const navGroups = useMemo(() => [
+    {
+      label: 'START HERE',
+      items: [
+        {
+          id: 'tab-student-overview',
+          key: 'overview',
+          title: 'Home Dashboard',
+          hint: 'Summary & quick actions',
+          keywords: 'home overview dashboard summary start',
+          icon: <IconOverview size={18} />,
+          badge: 'Home',
+          badgeTone: ''
+        },
+        {
+          id: 'tab-student-room',
+          key: 'my-room',
+          title: 'My Room & Bed',
+          hint: 'Hostel wing & Door QR',
+          keywords: 'room bed floor hostel qr wing',
+          icon: <IconRoom size={18} />,
+          badge: roomAllocated && currentRoom ? `Rm ${currentRoom.roomNumber}` : 'Pending',
+          badgeTone: roomAllocated ? 'active-room-badge' : ''
+        },
+        {
+          id: 'tab-student-attendance',
+          key: 'attendance',
+          title: 'My Attendance',
+          hint: 'Night roll call record',
+          keywords: 'attendance roll call present absent percentage',
+          icon: <IconAttendance size={18} />,
+          badge: overviewSnapshot.attendanceRate !== null
+            ? `${overviewSnapshot.attendanceRate.toFixed(0)}%`
+            : 'Roll Call',
+          badgeTone: overviewSnapshot.attendanceRate !== null && overviewSnapshot.attendanceRate >= 75
+            ? 'active-room-badge'
+            : ''
+        }
+      ]
+    },
+    {
+      label: 'DAILY HOSTEL SERVICES',
+      items: [
+        {
+          id: 'tab-student-gatepass',
+          key: 'gatepass',
+          title: 'Gate Pass (Outing)',
+          hint: 'Apply for outing / home',
+          keywords: 'gate pass outing home leave permission qr',
+          icon: <IconGatePass size={18} />,
+          badge: overviewSnapshot.activePassesCount > 0
+            ? `${overviewSnapshot.activePassesCount} Active`
+            : 'Digital QR',
+          badgeTone: overviewSnapshot.activePassesCount > 0 ? 'badge-warn' : ''
+        },
+        {
+          id: 'tab-student-mess',
+          key: 'mess',
+          title: 'Mess Menu & Food',
+          hint: 'Today food & meal rating',
+          keywords: 'mess menu food breakfast lunch snacks dinner rating',
+          icon: <IconMess size={18} />,
+          badge: 'Today',
+          badgeTone: ''
+        },
+        {
+          id: 'tab-student-complaints',
+          key: 'complaints',
+          title: 'Report a Problem',
+          hint: 'Fan, tap, Wi-Fi & repairs',
+          keywords: 'complaint grievance maintenance repair fan tap wifi ragging',
+          icon: <IconGrievance size={18} />,
+          badge: overviewSnapshot.openComplaintsCount > 0
+            ? `${overviewSnapshot.openComplaintsCount} Open`
+            : 'Help Desk',
+          badgeTone: overviewSnapshot.openComplaintsCount > 0 ? 'badge-warn' : ''
+        }
+      ]
+    },
+    {
+      label: 'FEES, NOTICES & PROFILE',
+      items: [
+        {
+          id: 'tab-student-fees',
+          key: 'fees',
+          title: 'Fees & NOC Receipt',
+          hint: 'Dues, receipts & clearance',
+          keywords: 'fees payment receipt noc clearance challan rent dues',
+          icon: <IconFees size={18} />,
+          badge: overviewSnapshot.loaded
+            ? (overviewSnapshot.pendingFeeCount > 0 ? `${overviewSnapshot.pendingFeeCount} Due` : 'Cleared')
+            : 'NOC',
+          badgeTone: overviewSnapshot.pendingFeeCount > 0 ? 'badge-danger' : 'active-room-badge'
+        },
+        {
+          id: 'tab-student-notices',
+          key: 'notices',
+          title: 'Notices & Circulars',
+          hint: 'Official hostel updates',
+          keywords: 'notice circular announcement exam rules holiday',
+          icon: <IconNotice size={18} />,
+          badge: overviewSnapshot.noticesCount > 0 ? `${overviewSnapshot.noticesCount}` : 'Circulars',
+          badgeTone: ''
+        },
+        {
+          id: 'tab-student-history',
+          key: 'allocations',
+          title: 'Room History',
+          hint: 'Past hostel allocations',
+          keywords: 'history allocation past records log',
+          icon: <IconHistory size={18} />,
+          badge: 'Logs',
+          badgeTone: ''
+        },
+        {
+          id: 'tab-student-profile',
+          key: 'profile',
+          title: 'My Profile & Phone',
+          hint: 'Phone update & ID info',
+          keywords: 'profile phone contact enrollment branch semester id',
+          icon: <IconProfile size={18} />,
+          badge: 'Verified',
+          badgeTone: ''
+        }
+      ]
+    }
+  ], [roomAllocated, currentRoom, overviewSnapshot]);
+
+  const filteredNavGroups = useMemo(() => {
+    const q = navSearch.trim().toLowerCase();
+    if (!q) return navGroups;
+    return navGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) =>
+            item.title.toLowerCase().includes(q) ||
+            item.hint.toLowerCase().includes(q) ||
+            item.keywords.toLowerCase().includes(q)
+        )
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [navGroups, navSearch]);
+
+  const flatNavItems = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups]);
+  const activeTabGuide = TAB_GUIDES[activeTab];
 
   return (
     <div className="student-portal-wrapper mesh-ambient-bg">
       <div className="container">
         {/* ============================================================= */}
-        {/* 1. EXECUTIVE GLASSMORPHIC INSTITUTIONAL COMMAND BAR            */}
+        {/* 1. CLEAN PERSONAL GREETING & STATUS BAR                        */}
         {/* ============================================================= */}
         <header className="student-header-card">
           <div className="student-header-left">
             <div className="student-welcome-badge">
               <span className="live-pulse-dot"></span>
-              <span className="inst-badge-text">GOVERNMENT POLYTECHNIC SAKOLI &bull; DTE CODE: 04008</span>
+              <span className="inst-badge-text">STUDENT RESIDENT PORTAL &bull; GOVT. POLYTECHNIC SAKOLI</span>
             </div>
             <h1 className="student-portal-title">
-              {profile ? profile.fullName : user?.fullName || 'Student Resident'}
+              {getGreetingByHour()}, {firstName}
             </h1>
             <div className="student-header-meta">
               <span className="meta-pill">
@@ -306,19 +652,45 @@ export default function StudentPortal() {
               </span>
               <span className="meta-pill font-mono">
                 <IconShield size={14} />
-                <span>{profile?.enrollmentNumber || user?.enrollmentNumber || 'EN2026CS001'}</span>
+                <span>{profile?.enrollmentNumber || user?.enrollmentNumber || 'Verified Resident'}</span>
               </span>
-              {roomAllocated && currentRoom && (
+              {roomAllocated && currentRoom ? (
                 <span className="meta-pill room-pill">
                   <IconRoom size={15} />
                   <span>Room {currentRoom.roomNumber} &bull; {currentRoom.hostelName}</span>
                 </span>
+              ) : (
+                <span className="meta-pill pending-pill">
+                  <IconRoom size={15} />
+                  <span>Room Allotment Pending</span>
+                </span>
               )}
+              <span className="meta-pill curfew-pill">
+                <span>Night Curfew: 9:00 PM</span>
+              </span>
             </div>
           </div>
 
           <div className="student-header-actions">
             <button
+              type="button"
+              onClick={() => setIdCardModalOpen(true)}
+              className="btn btn-id-card"
+              title="View & Print Official Hostel ID Card"
+            >
+              <IconIdCard size={18} />
+              <span>My ID Card</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHelpGuideOpen(true)}
+              className="btn btn-help-guide"
+              title="Open Quick Student Portal Guide"
+            >
+              <span>? Quick Help</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setSosModalOpen(true)}
               className="btn btn-student-sos"
               title="Trigger 24x7 Emergency SOS Panic Alarm"
@@ -327,15 +699,8 @@ export default function StudentPortal() {
               <span>Emergency SOS</span>
             </button>
             <button
-              onClick={() => setIdCardModalOpen(true)}
-              className="btn btn-id-card"
-              title="View & Print Official Hostel ID Card"
-            >
-              <IconIdCard size={18} />
-              <span>Resident ID</span>
-            </button>
-            <button
               id="btn-student-logout"
+              type="button"
               onClick={logout}
               className="btn btn-logout"
               title="Sign out of student account"
@@ -361,213 +726,166 @@ export default function StudentPortal() {
         )}
 
         {/* ============================================================= */}
-        {/* 2. DUAL-MODE SAAS APP SHELL (NAV RAIL ON DESKTOP, TABS ON MOBILE) */}
+        {/* 2. EASY-HANDLE SAAS SHELL (SEARCHABLE RAIL + MOBILE BAR)        */}
         {/* ============================================================= */}
         <div className="student-portal-shell">
           {/* Left Navigation Rail (Desktop) */}
           <aside className="portal-nav-rail" aria-label="Portal Navigation Rail">
-            <div className="nav-group">
-              <span className="nav-group-label">OVERVIEW &amp; LIVING</span>
-              <button
-                id="tab-student-overview"
-                className={`nav-item-btn ${activeTab === 'overview' ? 'active' : ''}`}
-                onClick={() => handleTabChange('overview')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconOverview size={18} />
-                </div>
-                <span className="nav-item-title">Overview</span>
-                <span className="nav-item-badge">Hub</span>
-              </button>
-
-              <button
-                id="tab-student-room"
-                className={`nav-item-btn ${activeTab === 'my-room' ? 'active' : ''}`}
-                onClick={() => handleTabChange('my-room')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconRoom size={18} />
-                </div>
-                <span className="nav-item-title">My Room</span>
-                {roomAllocated && currentRoom && (
-                  <span className="nav-item-badge active-room-badge">
-                    {currentRoom.roomNumber}
-                  </span>
-                )}
-              </button>
+            {/* Quick Search Box */}
+            <div className="rail-search-wrap">
+              <input
+                type="text"
+                className="rail-search-input"
+                placeholder="Find service (pass, fee, mess...)"
+                value={navSearch}
+                onChange={(e) => setNavSearch(e.target.value)}
+                aria-label="Filter student menu"
+              />
+              {navSearch && (
+                <button
+                  type="button"
+                  className="rail-search-clear"
+                  onClick={() => setNavSearch('')}
+                  aria-label="Clear search"
+                >
+                  &times;
+                </button>
+              )}
             </div>
 
-            <div className="nav-group">
-              <span className="nav-group-label">DAILY RESIDENT SERVICES</span>
-              <button
-                id="tab-student-gatepass"
-                className={`nav-item-btn ${activeTab === 'gatepass' ? 'active' : ''}`}
-                onClick={() => handleTabChange('gatepass')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconGatePass size={18} />
+            {filteredNavGroups.length === 0 ? (
+              <div className="rail-empty-search">
+                No matching menu item. <button type="button" onClick={() => setNavSearch('')}>Show all</button>
+              </div>
+            ) : (
+              filteredNavGroups.map((group) => (
+                <div className="nav-group" key={group.label}>
+                  <span className="nav-group-label">{group.label}</span>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.key}
+                      id={item.id}
+                      type="button"
+                      className={`nav-item-btn ${activeTab === item.key ? 'active' : ''}`}
+                      onClick={() => handleTabChange(item.key)}
+                    >
+                      <div className="nav-item-icon-box">
+                        {item.icon}
+                      </div>
+                      <div className="nav-item-text-col">
+                        <span className="nav-item-title">{item.title}</span>
+                        <span className="nav-item-hint">{item.hint}</span>
+                      </div>
+                      {item.badge && (
+                        <span className={`nav-item-badge ${item.badgeTone || ''}`}>
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  ))}
                 </div>
-                <span className="nav-item-title">Gate Pass</span>
-                <span className="nav-item-badge">Digital QR</span>
-              </button>
-
-              <button
-                id="tab-student-mess"
-                className={`nav-item-btn ${activeTab === 'mess' ? 'active' : ''}`}
-                onClick={() => handleTabChange('mess')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconMess size={18} />
-                </div>
-                <span className="nav-item-title">Mess Menu</span>
-                <span className="nav-item-badge">Timetable</span>
-              </button>
-
-              <button
-                id="tab-student-attendance"
-                className={`nav-item-btn ${activeTab === 'attendance' ? 'active' : ''}`}
-                onClick={() => handleTabChange('attendance')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconAttendance size={18} />
-                </div>
-                <span className="nav-item-title">Attendance</span>
-                <span className="nav-item-badge">Roll Call</span>
-              </button>
-            </div>
-
-            <div className="nav-group">
-              <span className="nav-group-label">ACADEMIC &amp; FEES</span>
-              <button
-                id="tab-student-fees"
-                className={`nav-item-btn ${activeTab === 'fees' ? 'active' : ''}`}
-                onClick={() => handleTabChange('fees')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconFees size={18} />
-                </div>
-                <span className="nav-item-title">Fees &amp; NOC</span>
-                <span className="nav-item-badge">Clearance</span>
-              </button>
-
-              <button
-                id="tab-student-notices"
-                className={`nav-item-btn ${activeTab === 'notices' ? 'active' : ''}`}
-                onClick={() => handleTabChange('notices')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconNotice size={18} />
-                </div>
-                <span className="nav-item-title">Notices</span>
-                <span className="nav-item-badge">Circulars</span>
-              </button>
-
-              <button
-                id="tab-student-complaints"
-                className={`nav-item-btn ${activeTab === 'complaints' ? 'active' : ''}`}
-                onClick={() => handleTabChange('complaints')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconGrievance size={18} />
-                </div>
-                <span className="nav-item-title">Grievances</span>
-                <span className="nav-item-badge">24x7</span>
-              </button>
-            </div>
-
-            <div className="nav-group">
-              <span className="nav-group-label">RECORDS &amp; IDENTITY</span>
-              <button
-                id="tab-student-history"
-                className={`nav-item-btn ${activeTab === 'allocations' ? 'active' : ''}`}
-                onClick={() => handleTabChange('allocations')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconHistory size={18} />
-                </div>
-                <span className="nav-item-title">History</span>
-                <span className="nav-item-badge">Logs</span>
-              </button>
-
-              <button
-                id="tab-student-profile"
-                className={`nav-item-btn ${activeTab === 'profile' ? 'active' : ''}`}
-                onClick={() => handleTabChange('profile')}
-              >
-                <div className="nav-item-icon-box">
-                  <IconProfile size={18} />
-                </div>
-                <span className="nav-item-title">My Profile</span>
-                <span className="nav-item-badge">Verified</span>
-              </button>
-            </div>
+              ))
+            )}
 
             {/* Sidebar Bottom Resident Mini Card */}
-            <div className="nav-resident-card">
+            <div className="nav-resident-card" onClick={() => handleTabChange('profile')} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && handleTabChange('profile')}>
               <div className="resident-mini-avatar">
-                <span>{(profile?.fullName || user?.fullName || 'S').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()}</span>
+                <span>{displayName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()}</span>
               </div>
               <div className="resident-mini-info">
-                <span className="mini-name">{profile?.fullName || user?.fullName || 'Resident Scholar'}</span>
-                <span className="mini-branch">{profile?.course || 'Diploma Engineering'}</span>
+                <span className="mini-name">{displayName}</span>
+                <span className="mini-branch">{profile?.phone || profile?.course || 'Tap to view profile'}</span>
               </div>
             </div>
           </aside>
 
-          {/* Mobile Sliding Frosted-Glass Tabs (Small Screens) */}
-          <nav className="portal-tabs-mobile" aria-label="Mobile Navigation">
-            <button className={`mobile-tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => handleTabChange('overview')}>
-              <IconOverview size={16} /> Overview
+          {/* Mobile Quick Switch Strip (Tablets & Phones Top Strip) */}
+          <nav className="portal-tabs-mobile" aria-label="Mobile Quick Navigation">
+            <button type="button" className={`mobile-tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => handleTabChange('overview')}>
+              <IconOverview size={16} /> Home
             </button>
-            <button className={`mobile-tab-btn ${activeTab === 'my-room' ? 'active' : ''}`} onClick={() => handleTabChange('my-room')}>
-              <IconRoom size={16} /> Room
-            </button>
-            <button className={`mobile-tab-btn ${activeTab === 'gatepass' ? 'active' : ''}`} onClick={() => handleTabChange('gatepass')}>
+            <button type="button" className={`mobile-tab-btn ${activeTab === 'gatepass' ? 'active' : ''}`} onClick={() => handleTabChange('gatepass')}>
               <IconGatePass size={16} /> Gate Pass
             </button>
-            <button className={`mobile-tab-btn ${activeTab === 'mess' ? 'active' : ''}`} onClick={() => handleTabChange('mess')}>
+            <button type="button" className={`mobile-tab-btn ${activeTab === 'mess' ? 'active' : ''}`} onClick={() => handleTabChange('mess')}>
               <IconMess size={16} /> Mess
             </button>
-            <button className={`mobile-tab-btn ${activeTab === 'fees' ? 'active' : ''}`} onClick={() => handleTabChange('fees')}>
+            <button type="button" className={`mobile-tab-btn ${activeTab === 'fees' ? 'active' : ''}`} onClick={() => handleTabChange('fees')}>
               <IconFees size={16} /> Fees
             </button>
-            <button className={`mobile-tab-btn ${activeTab === 'notices' ? 'active' : ''}`} onClick={() => handleTabChange('notices')}>
-              <IconNotice size={16} /> Notices
+            <button type="button" className={`mobile-tab-btn ${activeTab === 'complaints' ? 'active' : ''}`} onClick={() => handleTabChange('complaints')}>
+              <IconGrievance size={16} /> Problem
             </button>
-            <button className={`mobile-tab-btn ${activeTab === 'complaints' ? 'active' : ''}`} onClick={() => handleTabChange('complaints')}>
-              <IconGrievance size={16} /> Grievances
-            </button>
-            <button className={`mobile-tab-btn ${activeTab === 'attendance' ? 'active' : ''}`} onClick={() => handleTabChange('attendance')}>
-              <IconAttendance size={16} /> Attendance
-            </button>
-            <button className={`mobile-tab-btn ${activeTab === 'allocations' ? 'active' : ''}`} onClick={() => handleTabChange('allocations')}>
-              <IconHistory size={16} /> History
-            </button>
-            <button className={`mobile-tab-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => handleTabChange('profile')}>
-              <IconProfile size={16} /> Profile
+            <button type="button" className="mobile-tab-btn more-pill" onClick={() => setMobileMenuOpen(true)}>
+              All Menu ({flatNavItems.length})
             </button>
           </nav>
 
           {/* Main Content Workspace */}
           <main className="portal-main-workspace">
+            {/* Contextual Breadcrumb & Easy Guide Bar on Sub-Tabs */}
+            {activeTab !== 'overview' && activeTabGuide && (
+              <div className="workspace-context-bar">
+                <div className="workspace-context-top">
+                  <div className="workspace-context-left">
+                    <button
+                      type="button"
+                      className="btn-back-home"
+                      onClick={() => handleTabChange('overview')}
+                    >
+                      &larr; Home
+                    </button>
+                    <div>
+                      <h2 className="workspace-context-title">{activeTabGuide.title}</h2>
+                      <p className="workspace-context-sub">{activeTabGuide.subtitle}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn-guide-toggle ${showTabGuide ? 'open' : ''}`}
+                    onClick={() => setShowTabGuide((prev) => !prev)}
+                  >
+                    {showTabGuide ? 'Hide Steps' : 'How to use?'}
+                  </button>
+                </div>
+
+                {showTabGuide && (
+                  <div className="workspace-guide-box">
+                    <div className="guide-steps-title">Quick 1-Minute Steps:</div>
+                    <ol className="guide-steps-list">
+                      {activeTabGuide.steps.map((step, idx) => (
+                        <li key={idx}>{step}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* ============================================================= */}
-            {/* TAB 1: DASHBOARD OVERVIEW                                      */}
+            {/* TAB 1: STUDENT HOME OVERVIEW                                  */}
             {/* ============================================================= */}
             {activeTab === 'overview' && (
               <div className="overview-tab-content">
                 {loadingDashboard ? (
                   <div className="portal-loading-card">
                     <span className="spinner"></span>
-                    <p>Loading resident dashboard &amp; room parameters...</p>
+                    <p>Loading your hostel dashboard...</p>
                   </div>
                 ) : (
                   <>
-                    {/* 4 Senior SaaS KPI Cards */}
+                    {/* Row 1: 4 Clickable Live Status Cards */}
                     <div className="student-stats-grid">
                       {/* Housing Status */}
-                      <div className="student-stat-card card-accent-emerald">
+                      <div
+                        className="student-stat-card card-accent-emerald clickable-card"
+                        onClick={() => handleTabChange('my-room')}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && handleTabChange('my-room')}
+                      >
                         <div className="stat-card-header">
-                          <span className="stat-card-title">Housing Status</span>
+                          <span className="stat-card-title">My Hostel Room</span>
                           <div className="stat-icon-wrapper icon-emerald">
                             <IconRoom size={20} />
                           </div>
@@ -579,79 +897,304 @@ export default function StudentPortal() {
                           {roomAllocated ? (
                             <span className="pulse-badge green">
                               <span className="dot"></span>
-                              <span>{currentRoom?.hostelName} (Floor {currentRoom?.floor})</span>
+                              <span>{currentRoom?.hostelName} &bull; Floor {currentRoom?.floor}</span>
                             </span>
                           ) : (
                             <span className="pulse-badge amber">
                               <span className="dot"></span>
-                              <span>No active bed allotment</span>
+                              <span>Awaiting office allocation</span>
                             </span>
                           )}
                         </div>
                       </div>
 
-                      {/* Academic Branch */}
-                      <div className="student-stat-card card-accent-indigo">
+                      {/* Fees & Dues */}
+                      <div
+                        className="student-stat-card card-accent-indigo clickable-card"
+                        onClick={() => handleTabChange('fees')}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && handleTabChange('fees')}
+                      >
                         <div className="stat-card-header">
-                          <span className="stat-card-title">Academic Branch</span>
+                          <span className="stat-card-title">Hostel Fees</span>
                           <div className="stat-icon-wrapper icon-indigo">
-                            <IconGraduationCap size={20} />
-                          </div>
-                        </div>
-                        <div className="stat-card-value font-compact">
-                          {profile?.course || 'Diploma Engineering'}
-                        </div>
-                        <div className="stat-card-footer">
-                          <span className="pulse-badge blue">
-                            <span className="dot"></span>
-                            <span>Semester {profile?.semester || '-'} &bull; Govt. Poly. Sakoli</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Contact Info */}
-                      <div className="student-stat-card card-accent-cyan">
-                        <div className="stat-card-header">
-                          <span className="stat-card-title">Registered Phone</span>
-                          <div className="stat-icon-wrapper icon-cyan">
-                            <IconPhone size={20} />
-                          </div>
-                        </div>
-                        <div className="stat-card-value font-mono">
-                          {profile?.phone || 'Not Registered'}
-                        </div>
-                        <div className="stat-card-footer">
-                          <button
-                            onClick={openEditPhoneModal}
-                            className="btn-link-action"
-                            title="Edit registered phone number"
-                          >
-                            <span>Update Number &rarr;</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Historical Allocations */}
-                      <div className="student-stat-card card-accent-violet">
-                        <div className="stat-card-header">
-                          <span className="stat-card-title">Residential Records</span>
-                          <div className="stat-icon-wrapper icon-violet">
-                            <IconBuilding size={20} />
+                            <IconFees size={20} />
                           </div>
                         </div>
                         <div className="stat-card-value">
-                          {dashboardData?.totalAllocationsCount || 0}
+                          {overviewSnapshot.loaded
+                            ? (overviewSnapshot.pendingFeeAmount > 0
+                              ? `₹${overviewSnapshot.pendingFeeAmount.toLocaleString('en-IN')}`
+                              : 'All Paid')
+                            : 'Check Fees'}
+                        </div>
+                        <div className="stat-card-footer">
+                          {overviewSnapshot.pendingFeeCount > 0 ? (
+                            <span className="pulse-badge amber">
+                              <span className="dot"></span>
+                              <span>{overviewSnapshot.pendingFeeCount} pending invoice &rarr;</span>
+                            </span>
+                          ) : (
+                            <span className="pulse-badge green">
+                              <span className="dot"></span>
+                              <span>Receipts &amp; NOC ready &rarr;</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Attendance Snapshot */}
+                      <div
+                        className="student-stat-card card-accent-cyan clickable-card"
+                        onClick={() => handleTabChange('attendance')}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && handleTabChange('attendance')}
+                      >
+                        <div className="stat-card-header">
+                          <span className="stat-card-title">Monthly Attendance</span>
+                          <div className="stat-icon-wrapper icon-cyan">
+                            <IconAttendance size={20} />
+                          </div>
+                        </div>
+                        <div className="stat-card-value">
+                          {overviewSnapshot.attendanceRate !== null
+                            ? `${overviewSnapshot.attendanceRate.toFixed(1)}%`
+                            : '--'}
+                        </div>
+                        <div className="stat-card-footer">
+                          {overviewSnapshot.attendanceRate !== null ? (
+                            <span className={`pulse-badge ${overviewSnapshot.attendanceRate >= 75 ? 'green' : 'amber'}`}>
+                              <span className="dot"></span>
+                              <span>{overviewSnapshot.attendanceRate >= 75 ? 'Safe (Above 75%)' : 'Keep above 75%'}</span>
+                            </span>
+                          ) : (
+                            <span className="pulse-badge blue">
+                              <span className="dot"></span>
+                              <span>Tap to view roll call &rarr;</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Gate Pass & Phone */}
+                      <div
+                        className="student-stat-card card-accent-violet clickable-card"
+                        onClick={() => handleTabChange('gatepass')}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && handleTabChange('gatepass')}
+                      >
+                        <div className="stat-card-header">
+                          <span className="stat-card-title">Gate Pass Status</span>
+                          <div className="stat-icon-wrapper icon-violet">
+                            <IconGatePass size={20} />
+                          </div>
+                        </div>
+                        <div className="stat-card-value">
+                          {overviewSnapshot.activePassesCount > 0
+                            ? `${overviewSnapshot.activePassesCount} Active`
+                            : 'No Pass'}
                         </div>
                         <div className="stat-card-footer">
                           <span className="pulse-badge blue">
                             <span className="dot"></span>
-                            <span>All-time institutional allotments</span>
+                            <span>Apply outing / QR pass &rarr;</span>
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Current Room Quick Banner or Empty Banner */}
+                    {/* Row 2: Simple "What Do You Want To Do?" Action Grid */}
+                    <div className="quick-services-section">
+                      <div className="section-header-row-flex">
+                        <div>
+                          <div className="section-kicker">EASY STUDENT ACTIONS</div>
+                          <h3 className="section-heading-title">What would you like to do today?</h3>
+                          <p className="section-heading-sub">Tap any card below to complete your hostel work in 2 clicks</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={openEditPhoneModal}
+                          className="btn-phone-pill"
+                        >
+                          <IconPhone size={15} />
+                          <span>Phone: {profile?.phone || 'Add Number'}</span>
+                        </button>
+                      </div>
+
+                      <div className="quick-services-grid">
+                        <div className="service-hub-card" onClick={() => handleTabChange('gatepass')}>
+                          <div className="service-icon-box box-amber">
+                            <IconGatePass size={22} />
+                          </div>
+                          <div className="service-content">
+                            <h4>Need to go outside?</h4>
+                            <p>Apply for Day Outing or Home Visit and get your QR Gate Pass.</p>
+                          </div>
+                          <span className="service-arrow"><IconArrowRight size={16} /></span>
+                        </div>
+
+                        <div className="service-hub-card" onClick={() => handleTabChange('complaints')}>
+                          <div className="service-icon-box box-purple">
+                            <IconGrievance size={22} />
+                          </div>
+                          <div className="service-content">
+                            <h4>Report a room problem</h4>
+                            <p>Fan, water tap, light, carpentry, or hostel Wi-Fi repair request.</p>
+                          </div>
+                          <span className="service-arrow"><IconArrowRight size={16} /></span>
+                        </div>
+
+                        <div className="service-hub-card" onClick={() => handleTabChange('mess')}>
+                          <div className="service-icon-box box-emerald">
+                            <IconMess size={22} />
+                          </div>
+                          <div className="service-content">
+                            <h4>Check today&apos;s mess food</h4>
+                            <p>See breakfast, lunch, snacks, dinner timings and rate food quality.</p>
+                          </div>
+                          <span className="service-arrow"><IconArrowRight size={16} /></span>
+                        </div>
+
+                        <div className="service-hub-card" onClick={() => handleTabChange('fees')}>
+                          <div className="service-icon-box box-indigo">
+                            <IconFees size={22} />
+                          </div>
+                          <div className="service-content">
+                            <h4>Pay fees &amp; get NOC receipt</h4>
+                            <p>Check rent dues, print payment receipts, and track clearance.</p>
+                          </div>
+                          <span className="service-arrow"><IconArrowRight size={16} /></span>
+                        </div>
+
+                        <div className="service-hub-card" onClick={() => setIdCardModalOpen(true)}>
+                          <div className="service-icon-box box-sky">
+                            <IconIdCard size={22} />
+                          </div>
+                          <div className="service-content">
+                            <h4>Show my Hostel ID Card</h4>
+                            <p>Open or print your official Government Polytechnic Sakoli ID.</p>
+                          </div>
+                          <span className="service-arrow"><IconArrowRight size={16} /></span>
+                        </div>
+
+                        <div className="service-hub-card service-hub-sos" onClick={() => setSosModalOpen(true)}>
+                          <div className="service-icon-box box-red">
+                            <IconSos size={22} />
+                          </div>
+                          <div className="service-content">
+                            <h4>Emergency SOS Help</h4>
+                            <p>Instant alert to hostel wardens for medical or urgent safety help.</p>
+                          </div>
+                          <span className="service-arrow"><IconArrowRight size={16} /></span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row 3: Live Two-Column Preview (Today's Mess + Latest Notices) */}
+                    <div className="overview-live-split">
+                      {/* Left: Today's Mess Preview */}
+                      <div className="live-preview-card">
+                        <div className="live-preview-header">
+                          <div>
+                            <span className="preview-kicker">MESS TIMETABLE &bull; {todayDayKey}</span>
+                            <h3 className="preview-title">Today&apos;s Meals at a Glance</h3>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-preview-link"
+                            onClick={() => handleTabChange('mess')}
+                          >
+                            Full Week &rarr;
+                          </button>
+                        </div>
+
+                        <div className="today-meals-list">
+                          {[
+                            { key: 'breakfast', label: 'Breakfast', time: '7:30 - 9:00 AM', text: overviewSnapshot.todayMenu?.breakfast },
+                            { key: 'lunch', label: 'Lunch', time: '12:30 - 2:00 PM', text: overviewSnapshot.todayMenu?.lunch },
+                            { key: 'snacks', label: 'Evening Tea', time: '5:00 - 6:00 PM', text: overviewSnapshot.todayMenu?.snacks },
+                            { key: 'dinner', label: 'Dinner', time: '8:00 - 9:30 PM', text: overviewSnapshot.todayMenu?.dinner }
+                          ].map((meal) => (
+                            <div
+                              key={meal.key}
+                              className={`today-meal-row ${currentMealSlot === meal.key ? 'current-slot' : ''}`}
+                            >
+                              <div className="meal-slot-meta">
+                                <span className="meal-slot-name">
+                                  {meal.label}
+                                  {currentMealSlot === meal.key && <span className="now-pill">Next / Now</span>}
+                                </span>
+                                <span className="meal-slot-time">{meal.time}</span>
+                              </div>
+                              <p className="meal-slot-items">{meal.text || 'Menu updated by Mess Committee'}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Right: Latest Notices & Open Requests */}
+                      <div className="live-preview-card">
+                        <div className="live-preview-header">
+                          <div>
+                            <span className="preview-kicker">CIRCULARS &amp; UPDATES</span>
+                            <h3 className="preview-title">Latest Hostel Notices</h3>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-preview-link"
+                            onClick={() => handleTabChange('notices')}
+                          >
+                            All Notices &rarr;
+                          </button>
+                        </div>
+
+                        {overviewSnapshot.latestNotices.length > 0 ? (
+                          <div className="latest-notices-preview">
+                            {overviewSnapshot.latestNotices.map((notice) => (
+                              <div
+                                key={notice.id}
+                                className="notice-preview-item"
+                                onClick={() => handleTabChange('notices')}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => e.key === 'Enter' && handleTabChange('notices')}
+                              >
+                                <div className="notice-preview-top">
+                                  <span className={`notice-cat-pill ${String(notice.priority || '').toLowerCase()}`}>
+                                    {notice.priority || notice.category || 'NOTICE'}
+                                  </span>
+                                  <span className="notice-preview-date">
+                                    {notice.createdAt ? new Date(notice.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Recent'}
+                                  </span>
+                                </div>
+                                <h4 className="notice-preview-title">{notice.title}</h4>
+                                <p className="notice-preview-excerpt">
+                                  {notice.content ? `${notice.content.slice(0, 95)}...` : 'Tap to read full official circular'}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="notice-preview-empty">
+                            <p>Tap &ldquo;All Notices&rdquo; to read exam quiet-hour rules, mess advisories, and campus circulars.</p>
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleTabChange('notices')}>
+                              Open Notice Board
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="active-requests-footer">
+                          <span>Open Complaints: <strong>{overviewSnapshot.openComplaintsCount}</strong></span>
+                          <span>&bull;</span>
+                          <span>Active Gate Passes: <strong>{overviewSnapshot.activePassesCount}</strong></span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row 4: Current Room Highlight Banner (Compact & Visual) */}
                     {roomAllocated && currentRoom ? (
                       <div className="student-accommodation-banner">
                         <div className="accommodation-banner-media">
@@ -681,7 +1224,7 @@ export default function StudentPortal() {
                               </p>
                             </div>
                             <div className="accommodation-alloc-date">
-                              <span className="alloc-label">Allocated On</span>
+                              <span className="alloc-label">Allotted On</span>
                               <span className="alloc-val">{currentRoom.allocationDate}</span>
                             </div>
                           </div>
@@ -703,8 +1246,9 @@ export default function StudentPortal() {
                             </div>
                           </div>
 
-                          <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          <div className="banner-cta-row">
                             <button
+                              type="button"
                               onClick={() => setRoomQrModalOpen(true)}
                               className="btn btn-secondary btn-sm"
                             >
@@ -713,6 +1257,7 @@ export default function StudentPortal() {
                             </button>
                             <button
                               id="btn-goto-room"
+                              type="button"
                               onClick={() => handleTabChange('my-room')}
                               className="btn btn-primary btn-sm"
                             >
@@ -722,113 +1267,34 @@ export default function StudentPortal() {
                         </div>
                       </div>
                     ) : (
-                      <div className="empty-state-panel">
+                      <div className="empty-state-panel" style={{ marginTop: '1.5rem' }}>
                         <div className="empty-icon-circle">
                           <IconRoom size={32} />
                         </div>
                         <h2 className="empty-state-title">Room Not Allocated Yet</h2>
                         <p className="empty-state-desc">
-                          You do not have an active hostel room allocation at this time. Room allotments are administered by the hostel office according to institutional guidelines and availability.
+                          Your room is currently being finalized by the Hostel Office. Please keep your phone number updated so you receive an alert as soon as your bed is assigned.
                         </p>
                         <button
-                          onClick={() => handleTabChange('profile')}
+                          type="button"
+                          onClick={openEditPhoneModal}
                           className="btn btn-secondary"
                         >
-                          Verify Contact Information
+                          Verify Contact Phone Number
                         </button>
                       </div>
                     )}
 
-                    {/* Quick Services Hub */}
-                    <div className="quick-services-section">
-                      <div className="section-header-row">
-                        <div>
-                          <div className="section-kicker">RESIDENT HUB</div>
-                          <h3 className="section-heading-title">Daily Student Living &amp; Campus Services</h3>
-                          <p className="section-heading-sub">Instant access to digital gate passes, mess reviews, fee ledger, and circulars</p>
-                        </div>
-                      </div>
-
-                      <div className="quick-services-grid">
-                        <div className="service-hub-card" onClick={() => handleTabChange('gatepass')}>
-                          <div className="service-icon-box box-amber">
-                            <IconGatePass size={22} />
-                          </div>
-                          <div className="service-content">
-                            <h4>Digital Gate Pass</h4>
-                            <p>Apply for day outing, home visit, or view approved pass slip with QR.</p>
-                          </div>
-                          <span className="service-arrow"><IconArrowRight size={16} /></span>
-                        </div>
-
-                        <div className="service-hub-card" onClick={() => handleTabChange('mess')}>
-                          <div className="service-icon-box box-emerald">
-                            <IconMess size={22} />
-                          </div>
-                          <div className="service-content">
-                            <h4>Mess &amp; Dining</h4>
-                            <p>Weekly vegetarian timetable, chef's special, and daily quality ratings.</p>
-                          </div>
-                          <span className="service-arrow"><IconArrowRight size={16} /></span>
-                        </div>
-
-                        <div className="service-hub-card" onClick={() => handleTabChange('fees')}>
-                          <div className="service-icon-box box-indigo">
-                            <IconFees size={22} />
-                          </div>
-                          <div className="service-content">
-                            <h4>Fees &amp; No-Dues (NOC)</h4>
-                            <p>View rent invoices, printable payment receipts, and clearance certificate.</p>
-                          </div>
-                          <span className="service-arrow"><IconArrowRight size={16} /></span>
-                        </div>
-
-                        <div className="service-hub-card" onClick={() => handleTabChange('notices')}>
-                          <div className="service-icon-box box-blue">
-                            <IconNotice size={22} />
-                          </div>
-                          <div className="service-content">
-                            <h4>Notice Board</h4>
-                            <p>Official announcements, exam quiet hours, and campus circulars.</p>
-                          </div>
-                          <span className="service-arrow"><IconArrowRight size={16} /></span>
-                        </div>
-
-                        <div className="service-hub-card" onClick={() => handleTabChange('complaints')}>
-                          <div className="service-icon-box box-purple">
-                            <IconGrievance size={22} />
-                          </div>
-                          <div className="service-content">
-                            <h4>Grievance Tickets</h4>
-                            <p>Report electrical, plumbing, carpentry or Wi-Fi maintenance issues.</p>
-                          </div>
-                          <span className="service-arrow"><IconArrowRight size={16} /></span>
-                        </div>
-
-                        <div className="service-hub-card" onClick={() => setIdCardModalOpen(true)}>
-                          <div className="service-icon-box box-sky">
-                            <IconIdCard size={22} />
-                          </div>
-                          <div className="service-content">
-                            <h4>Smart Resident ID</h4>
-                            <p>View and print your official college hostel smart card badge.</p>
-                          </div>
-                          <span className="service-arrow"><IconArrowRight size={16} /></span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Guidelines & Institutional Notice */}
+                    {/* Clean Compact Rules Reminder */}
                     <div className="guidelines-box">
                       <div className="guidelines-header-bar">
                         <IconShield size={20} />
-                        <h3 className="guidelines-title">Institutional Resident Guidelines</h3>
+                        <h3 className="guidelines-title">Quick Hostel Rules Reminder</h3>
                       </div>
                       <ul className="guidelines-list">
-                        <li>Hostel curfew is strictly observed at 9:00 PM on all campus instructional days.</li>
-                        <li>Ensure your registered contact phone number is always current for emergency notifications.</li>
-                        <li>Room allocations and bed assignments are non-transferable and strictly managed by the administration.</li>
-                        <li>For hostel room maintenance, please lodge tickets through the 24x7 Grievance section.</li>
+                        <li><strong>Night Curfew:</strong> Be inside the hostel campus by <strong>9:00 PM</strong> unless you hold an approved Gate Pass.</li>
+                        <li><strong>Keep Phone Active:</strong> Always keep your registered mobile number updated for warden alerts and OTPs.</li>
+                        <li><strong>Need Repairs?</strong> Report any fan, tap, light, or Wi-Fi problem via <strong>Report a Problem</strong> anytime.</li>
                       </ul>
                     </div>
                   </>
@@ -873,7 +1339,7 @@ export default function StudentPortal() {
                           Room {currentRoom.roomNumber} &bull; {currentRoom.hostelName}
                         </h2>
                         <p className="room-hero-subtitle">
-                          Campus Address: {currentRoom.hostelAddress || 'Government Polytechnic Sakoli Campus'}
+                          {currentRoom.hostelAddress || 'Government Polytechnic Sakoli Campus'}
                         </p>
                       </div>
                     </div>
@@ -913,18 +1379,28 @@ export default function StudentPortal() {
                       <div className="guidelines-box" style={{ marginTop: '1.25rem' }}>
                         <h4 className="guidelines-title">Room Occupancy &amp; Maintenance Policy</h4>
                         <p style={{ fontSize: '0.875rem', color: '#475569', margin: 0, lineHeight: '1.6' }}>
-                          Bed allocations are registered to your verified institutional identity (Enrollment: {profile?.enrollmentNumber}). Vacating or re-allocating requires administrative completion and checkout by the Hostel Office.
+                          This bed allocation is linked to your Enrollment ID ({profile?.enrollmentNumber}). Room changes or checkout require approval from the Hostel Warden.
                         </p>
                       </div>
 
                       <div style={{ marginTop: '1.5rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                         <button
+                          type="button"
                           className="btn btn-secondary"
                           onClick={() => setRoomQrModalOpen(true)}
                           style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}
                         >
                           <IconQrCode size={18} />
                           <span>Print Room QR Door Poster</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => handleTabChange('complaints')}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}
+                        >
+                          <IconGrievance size={18} />
+                          <span>Report Room Issue</span>
                         </button>
                       </div>
                     </div>
@@ -936,7 +1412,7 @@ export default function StudentPortal() {
                     </div>
                     <h2 className="empty-state-title">No Active Room Allocation</h2>
                     <p className="empty-state-desc">
-                      You do not have an active hostel bed assignment. If you have submitted an application for hostel accommodation, please check with the hostel warden office for your allotment status.
+                      You do not have an active hostel bed assignment yet. Please check with the hostel office once merit allotment is finalized.
                     </p>
                   </div>
                 )}
@@ -948,18 +1424,16 @@ export default function StudentPortal() {
             {/* ============================================================= */}
             {activeTab === 'allocations' && (
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
                   <div>
-                    <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                      Residential Allocation History
-                    </h2>
-                    <p style={{ fontSize: '0.875rem', color: '#64748b', margin: '0.25rem 0 0' }}>
-                      Complete historical audit log of all room allotments and checkout records
-                    </p>
+                    <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                      Your Allotted Rooms Over Time
+                    </h3>
                   </div>
                   <button
+                    type="button"
                     onClick={loadAllocations}
-                    className="btn btn-secondary"
+                    className="btn btn-secondary btn-sm"
                     disabled={loadingAllocations}
                   >
                     {loadingAllocations ? 'Refreshing...' : 'Refresh Records'}
@@ -978,7 +1452,7 @@ export default function StudentPortal() {
                     </div>
                     <h2 className="empty-state-title">No Allocation History Found</h2>
                     <p className="empty-state-desc">
-                      There are no past or active room allocations associated with your student account.
+                      There are no past or active room allocations associated with your student account yet.
                     </p>
                   </div>
                 ) : (
@@ -999,7 +1473,7 @@ export default function StudentPortal() {
                         {allocations.map((a) => (
                           <tr key={a.id}>
                             <td className="font-mono font-bold">#ALC-{a.id}</td>
-                            <td>{a.room?.hostel?.name || 'Sahyadri Boys Hostel'}</td>
+                            <td>{a.room?.hostel?.name || currentRoom?.hostelName || 'Hostel'}</td>
                             <td className="font-bold">Room {a.room?.roomNumber}</td>
                             <td>Floor {a.room?.floor}</td>
                             <td>{a.allocationDate}</td>
@@ -1029,7 +1503,7 @@ export default function StudentPortal() {
                 <div className="profile-hero-card">
                   <div className="profile-hero-left">
                     <div className="profile-avatar-large">
-                      <span>{(profile?.fullName || user?.fullName || 'Student').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()}</span>
+                      <span>{displayName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()}</span>
                     </div>
                     <div className="profile-hero-info">
                       <div className="profile-badge-row">
@@ -1039,22 +1513,22 @@ export default function StudentPortal() {
                         </span>
                         <span className="profile-quota-tag">Govt. Polytechnic Sakoli</span>
                       </div>
-                      <h2 className="profile-name-title">{profile?.fullName || user?.fullName}</h2>
+                      <h2 className="profile-name-title">{displayName}</h2>
                       <div className="profile-meta-pills">
                         <span className="meta-chip font-mono">
                           <IconShield size={13} />
-                          <span>{profile?.enrollmentNumber || user?.enrollmentNumber || 'EN2026CS001'}</span>
+                          <span>{profile?.enrollmentNumber || user?.enrollmentNumber || 'Verified'}</span>
                         </span>
                         <span className="meta-chip">
                           <IconGraduationCap size={14} />
-                          <span>{profile?.course || 'Computer Engineering'}</span>
+                          <span>{profile?.course || 'Diploma Engineering'}</span>
                         </span>
                         <span className="meta-chip">
-                          <span>Semester {profile?.semester || '4'}</span>
+                          <span>Semester {profile?.semester || '-'}</span>
                         </span>
                         <span className="meta-chip room-chip">
                           <IconRoom size={14} />
-                          <span>Room {dashboardData?.currentAllocation?.room?.roomNumber || '101'}</span>
+                          <span>{currentRoom ? `Room ${currentRoom.roomNumber}` : 'Room Pending'}</span>
                         </span>
                       </div>
                     </div>
@@ -1062,6 +1536,7 @@ export default function StudentPortal() {
 
                   <div className="profile-hero-actions">
                     <button
+                      type="button"
                       onClick={() => setIdCardModalOpen(true)}
                       className="btn btn-id-card"
                       id="btn-profile-view-id"
@@ -1071,6 +1546,7 @@ export default function StudentPortal() {
                     </button>
                     <button
                       id="btn-edit-phone"
+                      type="button"
                       onClick={openEditPhoneModal}
                       className="btn btn-edit-contact"
                     >
@@ -1089,65 +1565,60 @@ export default function StudentPortal() {
                         <IconGraduationCap size={22} />
                       </div>
                       <div>
-                        <h3 className="card-main-title">Institutional Academic Records</h3>
-                        <p className="card-sub-title">Official MSBTE enrolment and polytechnic registration</p>
+                        <h3 className="card-main-title">Academic Details</h3>
+                        <p className="card-sub-title">Official MSBTE enrollment &amp; branch details</p>
                       </div>
                     </div>
 
                     <div className="profile-field-list">
                       <div className="profile-field-row">
                         <span className="field-label">Student Full Name</span>
-                        <span className="field-value strong">{profile?.fullName}</span>
+                        <span className="field-value strong">{profile?.fullName || displayName}</span>
                       </div>
                       <div className="profile-field-row">
-                        <span className="field-label">MSBTE Enrollment Number</span>
+                        <span className="field-label">Enrollment Number</span>
                         <span className="field-value badge-val">
-                          <span className="enrollment-badge">{profile?.enrollmentNumber}</span>
+                          <span className="enrollment-badge">{profile?.enrollmentNumber || 'N/A'}</span>
                         </span>
                       </div>
                       <div className="profile-field-row">
-                        <span className="field-label">Engineering Discipline</span>
-                        <span className="field-value">{profile?.course}</span>
+                        <span className="field-label">Branch / Course</span>
+                        <span className="field-value">{profile?.course || 'Diploma Engineering'}</span>
                       </div>
                       <div className="profile-field-row">
-                        <span className="field-label">Current Academic Semester</span>
-                        <span className="field-value">Semester {profile?.semester} (Active)</span>
+                        <span className="field-label">Current Semester</span>
+                        <span className="field-value">Semester {profile?.semester || '-'}</span>
                       </div>
                       <div className="profile-field-row">
                         <span className="field-label">Campus Institute</span>
                         <span className="field-value">Government Polytechnic Sakoli</span>
                       </div>
-                      <div className="profile-field-row">
-                        <span className="field-label">Admission Standing</span>
-                        <span className="field-value">
-                          <span className="pulse-badge green"><span className="dot"></span>ACTIVE ENROLLMENT</span>
-                        </span>
-                      </div>
                     </div>
                   </div>
 
-                  {/* Card 2: Contact & Security Credentials */}
+                  {/* Card 2: Contact & Housing Credentials */}
                   <div className="profile-data-card">
                     <div className="card-heading-bar">
                       <div className="card-icon-tag icon-emerald">
                         <IconShield size={22} />
                       </div>
                       <div>
-                        <h3 className="card-main-title">Contact &amp; Account Credentials</h3>
-                        <p className="card-sub-title">Portal security, contact phone and residential assignment</p>
+                        <h3 className="card-main-title">Contact &amp; Hostel Info</h3>
+                        <p className="card-sub-title">Keep your mobile number updated for alerts</p>
                       </div>
                     </div>
 
                     <div className="profile-field-list">
                       <div className="profile-field-row">
-                        <span className="field-label">Institutional Email</span>
+                        <span className="field-label">Email Address</span>
                         <span className="field-value">{profile?.email || user?.email}</span>
                       </div>
                       <div className="profile-field-row">
-                        <span className="field-label">Registered Contact Phone</span>
+                        <span className="field-label">Mobile Number</span>
                         <span className="field-value phone-val">
                           <strong>{profile?.phone || 'Not Registered'}</strong>
                           <button
+                            type="button"
                             onClick={openEditPhoneModal}
                             className="btn-link-edit"
                             title="Update contact phone"
@@ -1157,32 +1628,29 @@ export default function StudentPortal() {
                         </span>
                       </div>
                       <div className="profile-field-row">
-                        <span className="field-label">Residential Hostel</span>
-                        <span className="field-value">{dashboardData?.currentAllocation?.room?.hostel?.name || 'Sahyadri Boys Hostel'}</span>
+                        <span className="field-label">Allotted Hostel</span>
+                        <span className="field-value">{currentRoom?.hostelName || 'Pending Assignment'}</span>
                       </div>
                       <div className="profile-field-row">
-                        <span className="field-label">Allotted Bed &amp; Room</span>
-                        <span className="field-value">Room {dashboardData?.currentAllocation?.room?.roomNumber || '101'} (Floor {dashboardData?.currentAllocation?.room?.floor || '1'})</span>
-                      </div>
-                      <div className="profile-field-row">
-                        <span className="field-label">System Account Role</span>
+                        <span className="field-label">Room &amp; Floor</span>
                         <span className="field-value">
-                          <span className="role-chip">{user?.role || 'STUDENT'}</span>
+                          {currentRoom ? `Room ${currentRoom.roomNumber} (Floor ${currentRoom.floor})` : 'Pending'}
                         </span>
                       </div>
                       <div className="profile-field-row">
-                        <span className="field-label">Data Privacy &amp; Security</span>
-                        <span className="field-value text-muted">BCrypt 256-bit Protected</span>
+                        <span className="field-label">Account Role</span>
+                        <span className="field-value">
+                          <span className="role-chip">{user?.role || 'STUDENT'}</span>
+                        </span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Administrative Integrity Notice */}
                 <div className="guidelines-box profile-notice-box">
-                  <h4 className="guidelines-title">Institutional Record Integrity &amp; Identity Policy</h4>
+                  <h4 className="guidelines-title">Need to correct your Name, Branch, or Enrollment No?</h4>
                   <p style={{ fontSize: '0.875rem', color: '#475569', margin: 0, lineHeight: '1.6' }}>
-                    Academic records, including your Full Name, Enrollment Number, Course, and Semester, are managed directly by Government Polytechnic Sakoli. If any academic details require updates or corrections, please contact the Polytechnic Student Section with supporting documentation.
+                    You can update your mobile phone number directly above anytime. Academic fields are verified with the Polytechnic Student Section — contact the Hostel Office if any academic detail needs correction.
                   </p>
                 </div>
               </div>
@@ -1193,18 +1661,15 @@ export default function StudentPortal() {
             {/* ============================================================= */}
             {activeTab === 'attendance' && (
               <div>
-                <div className="section-action-bar" style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                <div className="section-action-bar" style={{ marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
                   <div>
-                    <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                      Hostel Night Roll Call &amp; Attendance Records
-                    </h2>
-                    <p style={{ fontSize: '0.875rem', color: '#64748b', margin: '0.25rem 0 0 0' }}>
-                      Official attendance verified by duty wardens during nightly roll calls at Government Polytechnic Sakoli.
-                    </p>
+                    <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                      Select Month to View Attendance
+                    </h3>
                   </div>
 
                   {/* Month Selector */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                     <label htmlFor="student-month-select" style={{ fontSize: '0.875rem', fontWeight: 600, color: '#334155' }}>
                       Month:
                     </label>
@@ -1236,30 +1701,26 @@ export default function StudentPortal() {
                   </div>
                 </div>
 
-                {/* Attendance Percentage Calculation Notice */}
+                {/* Friendly Attendance Policy Box */}
                 <div className="attendance-calc-formula">
-                  <strong>Institutional Attendance Calculation Policy:</strong>
-                  <div style={{ marginTop: '0.35rem' }}>
-                    Attendance Rate = <code>(Present Days ÷ Total Marked Days) × 100</code>.
-                    Sanctioned leaves (Authorized Passes) and unrecorded dates are not penalized in the percentage numerator. Maintaining an overall attendance rate of <strong>75% or above</strong> is mandatory for continued hostel residency.
-                  </div>
+                  <strong>Attendance Rule:</strong> Keep at least <strong>75% monthly attendance</strong>. Approved Gate Passes count as Authorized Leave and won&apos;t hurt your standing.
                 </div>
 
                 {/* Monthly KPI Metrics */}
                 {loadingAttendanceSummary ? (
                   <div className="portal-loading-card">
                     <span className="spinner"></span>
-                    <p>Calculating monthly attendance metrics...</p>
+                    <p>Loading monthly attendance...</p>
                   </div>
                 ) : attendanceSummary ? (
                   <div className="student-attendance-kpis">
                     <div className={`student-attendance-card ${attendanceSummary.attendancePercentage >= 75 ? 'card-green' : attendanceSummary.attendancePercentage >= 50 ? 'card-amber' : 'card-red'}`}>
-                      <div className="stat-card-title">Monthly Attendance Rate</div>
+                      <div className="stat-card-title">Monthly Attendance</div>
                       <div className={`attendance-percentage-gauge ${attendanceSummary.attendancePercentage >= 75 ? 'good' : attendanceSummary.attendancePercentage >= 50 ? 'warning' : 'danger'}`}>
                         {attendanceSummary.attendancePercentage.toFixed(1)}%
                       </div>
                       <div className="stat-card-detail">
-                        {attendanceSummary.attendancePercentage >= 75 ? 'Good Standing (>= 75%)' : 'Caution: Below 75% Requirement'}
+                        {attendanceSummary.attendancePercentage >= 75 ? 'Good Standing (>= 75%)' : 'Below 75% Requirement'}
                       </div>
                     </div>
 
@@ -1276,7 +1737,7 @@ export default function StudentPortal() {
                       <div className="stat-card-value" style={{ color: '#ef4444' }}>
                         {attendanceSummary.absentDays}
                       </div>
-                      <div className="stat-card-detail">Unexcused night roll calls</div>
+                      <div className="stat-card-detail">Missed night roll calls</div>
                     </div>
 
                     <div className="student-attendance-card card-amber">
@@ -1284,7 +1745,7 @@ export default function StudentPortal() {
                       <div className="stat-card-value" style={{ color: '#f59e0b' }}>
                         {attendanceSummary.onLeaveDays}
                       </div>
-                      <div className="stat-card-detail">Sanctioned gate pass / medical</div>
+                      <div className="stat-card-detail">Approved pass / medical</div>
                     </div>
 
                     <div className="student-attendance-card card-blue">
@@ -1292,20 +1753,20 @@ export default function StudentPortal() {
                       <div className="stat-card-value">
                         {attendanceSummary.totalMarkedDays}
                       </div>
-                      <div className="stat-card-detail">Roll call sessions in {attendanceSummary.month}</div>
+                      <div className="stat-card-detail">In {attendanceSummary.month}</div>
                     </div>
                   </div>
                 ) : null}
 
                 {/* Attendance History Section */}
-                <div className="saas-card" style={{ padding: '1.75rem', marginTop: '1.5rem' }}>
+                <div className="saas-card" style={{ padding: '1.5rem', marginTop: '1.5rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
                     <div>
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                        Personal Roll Call Log &amp; Verification History
+                      <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                        Day-by-Day Roll Call Log
                       </h3>
                       <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '0.25rem 0 0 0' }}>
-                        Complete audit trail of dates, warden signatures, and status records.
+                        Filter by date range or status to check any specific night.
                       </p>
                     </div>
                     <span className="pulse-badge blue">{attendanceHistory.length} Days Recorded</span>
@@ -1391,9 +1852,9 @@ export default function StudentPortal() {
                             <th>Date</th>
                             <th>Status</th>
                             <th>Hostel &amp; Room</th>
-                            <th>Official Remarks</th>
+                            <th>Remarks</th>
                             <th>Verified By</th>
-                            <th>Recorded At</th>
+                            <th>Time</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1433,12 +1894,12 @@ export default function StudentPortal() {
             )}
 
             {/* ============================================================= */}
-            {/* TAB 6: MAINTENANCE & GRIEVANCES                                */}
+            {/* TAB 6: REPORT A PROBLEM / GRIEVANCES                           */}
             {/* ============================================================= */}
             {activeTab === 'complaints' && (
               <StudentComplaintSection
-                currentRoomNumber={dashboardData?.currentAllocation?.room?.roomNumber || ''}
-                hostelName={dashboardData?.currentAllocation?.room?.hostel?.name || ''}
+                currentRoomNumber={currentRoom?.roomNumber || ''}
+                hostelName={currentRoom?.hostelName || ''}
               />
             )}
 
@@ -1471,6 +1932,159 @@ export default function StudentPortal() {
             )}
           </main>
         </div>
+
+        {/* ============================================================= */}
+        {/* MOBILE BOTTOM APP NAVIGATION BAR (Phones <= 768px)            */}
+        {/* ============================================================= */}
+        <nav className="mobile-bottom-nav" aria-label="Bottom Navigation">
+          <button
+            type="button"
+            className={`bottom-nav-item ${activeTab === 'overview' ? 'active' : ''}`}
+            onClick={() => handleTabChange('overview')}
+          >
+            <IconOverview size={20} />
+            <span>Home</span>
+          </button>
+          <button
+            type="button"
+            className={`bottom-nav-item ${activeTab === 'gatepass' ? 'active' : ''}`}
+            onClick={() => handleTabChange('gatepass')}
+          >
+            <IconGatePass size={20} />
+            <span>Gate Pass</span>
+          </button>
+          <button
+            type="button"
+            className={`bottom-nav-item ${activeTab === 'mess' ? 'active' : ''}`}
+            onClick={() => handleTabChange('mess')}
+          >
+            <IconMess size={20} />
+            <span>Mess</span>
+          </button>
+          <button
+            type="button"
+            className={`bottom-nav-item ${activeTab === 'fees' ? 'active' : ''}`}
+            onClick={() => handleTabChange('fees')}
+          >
+            <IconFees size={20} />
+            <span>Fees</span>
+          </button>
+          <button
+            type="button"
+            className={`bottom-nav-item ${mobileMenuOpen ? 'active' : ''}`}
+            onClick={() => setMobileMenuOpen(true)}
+          >
+            <IconBuilding size={20} />
+            <span>All Menu</span>
+          </button>
+        </nav>
+
+        {/* ============================================================= */}
+        {/* MOBILE "ALL SERVICES" SLIDE-UP DRAWER                         */}
+        {/* ============================================================= */}
+        {mobileMenuOpen && (
+          <div className="mobile-drawer-backdrop" onClick={() => setMobileMenuOpen(false)}>
+            <div className="mobile-drawer-sheet" onClick={(e) => e.stopPropagation()}>
+              <div className="mobile-drawer-handle"></div>
+              <div className="mobile-drawer-header">
+                <div>
+                  <h3>All Student Services</h3>
+                  <p>Tap any option to jump straight there</p>
+                </div>
+                <button type="button" className="btn-close-modal" onClick={() => setMobileMenuOpen(false)}>
+                  &times;
+                </button>
+              </div>
+
+              <div className="mobile-drawer-grid">
+                {flatNavItems.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`mobile-drawer-tile ${activeTab === item.key ? 'active' : ''}`}
+                    onClick={() => handleTabChange(item.key)}
+                  >
+                    <div className="drawer-tile-icon">{item.icon}</div>
+                    <span className="drawer-tile-title">{item.title}</span>
+                    {item.badge && <span className="drawer-tile-badge">{item.badge}</span>}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mobile-drawer-footer">
+                <button
+                  type="button"
+                  className="btn btn-id-card"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setIdCardModalOpen(true);
+                  }}
+                >
+                  <IconIdCard size={16} />
+                  <span>ID Card</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-student-sos"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setSosModalOpen(true);
+                  }}
+                >
+                  <IconSos size={16} />
+                  <span>SOS</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={logout}
+                >
+                  <IconLogout size={16} />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================= */}
+        {/* MODAL: QUICK STUDENT PORTAL HELP GUIDE                        */}
+        {/* ============================================================= */}
+        {helpGuideOpen && (
+          <div className="student-modal-backdrop" onClick={() => setHelpGuideOpen(false)}>
+            <div className="student-modal-card help-guide-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="student-modal-header">
+                <h3 className="student-modal-title">How to Use Student Portal</h3>
+                <button type="button" className="btn-close-modal" onClick={() => setHelpGuideOpen(false)}>
+                  &times;
+                </button>
+              </div>
+              <div className="help-guide-list">
+                <div className="help-guide-item" onClick={() => { setHelpGuideOpen(false); handleTabChange('gatepass'); }}>
+                  <strong>1. Going out or going home?</strong>
+                  <p>Open <b>Gate Pass (Outing)</b> &rarr; Apply &rarr; Show approved QR at the main gate.</p>
+                </div>
+                <div className="help-guide-item" onClick={() => { setHelpGuideOpen(false); handleTabChange('complaints'); }}>
+                  <strong>2. Fan, water tap, or Wi-Fi not working?</strong>
+                  <p>Open <b>Report a Problem</b> &rarr; Pick issue category &rarr; Submit ticket with your room no.</p>
+                </div>
+                <div className="help-guide-item" onClick={() => { setHelpGuideOpen(false); handleTabChange('fees'); }}>
+                  <strong>3. Checking fees or printing receipt / NOC?</strong>
+                  <p>Open <b>Fees &amp; NOC Receipt</b> &rarr; Download receipts or verify No-Dues status.</p>
+                </div>
+                <div className="help-guide-item" onClick={() => { setHelpGuideOpen(false); setSosModalOpen(true); }}>
+                  <strong>4. Medical or urgent emergency?</strong>
+                  <p>Tap the red <b>Emergency SOS</b> button anytime to alert all wardens instantly.</p>
+                </div>
+              </div>
+              <div style={{ marginTop: '1.25rem', display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-primary" onClick={() => setHelpGuideOpen(false)}>
+                  Got It
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ============================================================= */}
         {/* MODAL: EDIT PHONE NUMBER                                      */}
@@ -1513,7 +2127,7 @@ export default function StudentPortal() {
                     }}
                   />
                   <small style={{ color: '#64748b', fontSize: '0.8125rem', marginTop: '0.35rem', display: 'block' }}>
-                    Used for critical institutional notifications and hostel emergency alerts.
+                    Used for important hostel updates and emergency alerts.
                   </small>
                 </div>
 
@@ -1544,13 +2158,13 @@ export default function StudentPortal() {
         {idCardModalOpen && (
           <ResidentIdCardModal
             student={{
-              fullName: profile?.fullName || user?.fullName,
+              fullName: displayName,
               enrollmentNumber: profile?.enrollmentNumber || user?.enrollmentNumber,
               course: profile?.course,
               semester: profile?.semester,
               phone: profile?.phone,
-              hostelName: dashboardData?.currentAllocation?.room?.hostel?.name || 'Sahyadri Boys Hostel',
-              roomNumber: dashboardData?.currentAllocation?.room?.roomNumber || '104'
+              hostelName: currentRoom?.hostelName || 'Government Polytechnic Hostel',
+              roomNumber: currentRoom?.roomNumber || 'Pending'
             }}
             onClose={() => setIdCardModalOpen(false)}
           />
@@ -1562,8 +2176,8 @@ export default function StudentPortal() {
         {/* MODAL: ROOM QR CODE POSTER */}
         {roomQrModalOpen && (
           <RoomQrCodeModal
-            room={dashboardData?.currentAllocation?.room || { roomNumber: '104', capacity: 3, floor: 'Floor 1' }}
-            hostelName={dashboardData?.currentAllocation?.room?.hostel?.name || 'Sahyadri Boys Hostel'}
+            room={currentRoom || { roomNumber: 'Pending', capacity: 3, floor: '1' }}
+            hostelName={currentRoom?.hostelName || 'Government Polytechnic Hostel'}
             onClose={() => setRoomQrModalOpen(false)}
           />
         )}
