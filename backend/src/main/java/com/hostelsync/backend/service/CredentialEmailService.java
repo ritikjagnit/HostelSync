@@ -176,6 +176,44 @@ public class CredentialEmailService {
         return sendHtmlMail(toEmail, subject, htmlBody, "Login username & password successfully emailed to " + toEmail, fallbackLog);
     }
 
+    public EmailDispatchResult sendPasswordResetOtp(
+            String toEmail,
+            String fullName,
+            String username,
+            String otp) {
+
+        String subject = "HostelSync Password Reset OTP — Government Polytechnic Sakoli";
+        String htmlBody = """
+                <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden;">
+                  <div style="background: #0a2540; color: #ffffff; padding: 18px 24px;">
+                    <div style="font-size: 11px; letter-spacing: 1.5px; color: #93c5fd; font-weight: bold;">GOVERNMENT POLYTECHNIC SAKOLI &bull; HOSTELSYNC</div>
+                    <h2 style="margin: 6px 0 0; font-size: 20px;">Password Reset Verification Code</h2>
+                  </div>
+                  <div style="padding: 22px 24px; color: #1e293b; line-height: 1.6;">
+                    <p>Dear <strong>%s</strong>,</p>
+                    <p>We received a request to reset the HostelSync portal password for your account%s.</p>
+                    <div style="background: #eff6ff; border: 1px dashed #2563eb; border-radius: 8px; padding: 16px; margin: 18px 0; text-align: center;">
+                      <div style="font-size: 11px; font-weight: bold; color: #1e40af; letter-spacing: 1px; text-transform: uppercase;">One-Time Verification Code (Valid 15 Mins)</div>
+                      <div style="font-size: 30px; font-weight: 800; letter-spacing: 6px; color: #0f172a; font-family: monospace; margin-top: 6px;">%s</div>
+                    </div>
+                    <p style="font-size: 13px; color: #475569;">Enter this 6-digit OTP on the Login &rarr; Forgot Password screen to set a new password. If you did not request this reset, please ignore this email.</p>
+                  </div>
+                </div>
+                """.formatted(
+                escapeHtml(fullName),
+                StringUtils.hasText(username) ? " (<strong>" + escapeHtml(username) + "</strong>)" : "",
+                escapeHtml(otp)
+        );
+
+        String fallbackLog = String.format(
+                "================ [HOSTELSYNC PASSWORD RESET OTP - SMTP NOT CONFIGURED] ================\n" +
+                "To: %s | User: %s | OTP: %s (valid 15 mins)\n" +
+                "======================================================================================",
+                toEmail, username, otp);
+
+        return sendHtmlMail(toEmail, subject, htmlBody, "6-digit password reset OTP emailed to " + toEmail, fallbackLog);
+    }
+
     private EmailDispatchResult sendHtmlMail(
             String toEmail,
             String subject,

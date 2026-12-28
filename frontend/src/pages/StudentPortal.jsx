@@ -9,6 +9,7 @@ import FeeManagerSection from '../components/FeeManagerSection';
 import ResidentIdCardModal from '../components/ResidentIdCardModal';
 import RoomQrCodeModal from '../components/RoomQrCodeModal';
 import EmergencySosModal from '../components/EmergencySosModal';
+import ChangePasswordModal from '../components/ChangePasswordModal';
 import {
   IconOverview,
   IconRoom,
@@ -199,6 +200,7 @@ export default function StudentPortal() {
   // Modals
   const [idCardModalOpen, setIdCardModalOpen] = useState(false);
   const [roomQrModalOpen, setRoomQrModalOpen] = useState(false);
+  const [changePwdModalOpen, setChangePwdModalOpen] = useState(false);
 
   // Feedback States
   const [feedbackSuccess, setFeedbackSuccess] = useState('');
@@ -1553,6 +1555,15 @@ export default function StudentPortal() {
                       <IconPhone size={16} />
                       <span>Edit Phone</span>
                     </button>
+                    <button
+                      id="btn-open-change-password"
+                      type="button"
+                      onClick={() => setChangePwdModalOpen(true)}
+                      className="btn btn-edit-contact"
+                    >
+                      <IconShield size={16} />
+                      <span>Change Password</span>
+                    </button>
                   </div>
                 </div>
 
@@ -1641,6 +1652,20 @@ export default function StudentPortal() {
                         <span className="field-label">Account Role</span>
                         <span className="field-value">
                           <span className="role-chip">{user?.role || 'STUDENT'}</span>
+                        </span>
+                      </div>
+                      <div className="profile-field-row">
+                        <span className="field-label">Portal Password</span>
+                        <span className="field-value phone-val">
+                          <strong>&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</strong>
+                          <button
+                            type="button"
+                            onClick={() => setChangePwdModalOpen(true)}
+                            className="btn-link-edit"
+                            title="Change portal password"
+                          >
+                            Change
+                          </button>
                         </span>
                       </div>
                     </div>
@@ -2172,6 +2197,9 @@ export default function StudentPortal() {
 
         {/* MODAL: EMERGENCY SOS PANIC */}
         <EmergencySosModal isOpen={sosModalOpen} onClose={() => setSosModalOpen(false)} />
+
+        {/* MODAL: CHANGE PASSWORD */}
+        <ChangePasswordModal isOpen={changePwdModalOpen} onClose={() => setChangePwdModalOpen(false)} />
 
         {/* MODAL: ROOM QR CODE POSTER */}
         {roomQrModalOpen && (

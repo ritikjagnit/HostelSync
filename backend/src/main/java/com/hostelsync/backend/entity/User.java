@@ -12,11 +12,12 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Core user entity representing system accounts across Admin, Warden, and Student roles.
+ * Core user entity representing system accounts across Admin, Warden, and
+ * Student roles.
  */
 @Entity
 @Table(name = "users")
-@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+@JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
 public class User {
 
     @Id
@@ -54,6 +55,14 @@ public class User {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @JsonIgnore
+    @Column(name = "reset_otp_hash", length = 255)
+    private String resetOtpHash;
+
+    @JsonIgnore
+    @Column(name = "reset_otp_expires_at")
+    private Instant resetOtpExpiresAt;
 
     public User() {
     }
@@ -137,10 +146,28 @@ public class User {
         this.createdAt = createdAt;
     }
 
+    public String getResetOtpHash() {
+        return resetOtpHash;
+    }
+
+    public void setResetOtpHash(String resetOtpHash) {
+        this.resetOtpHash = resetOtpHash;
+    }
+
+    public Instant getResetOtpExpiresAt() {
+        return resetOtpExpiresAt;
+    }
+
+    public void setResetOtpExpiresAt(Instant resetOtpExpiresAt) {
+        this.resetOtpExpiresAt = resetOtpExpiresAt;
+    }
+
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o)
+            return true;
+        if (o == null || getClass() != o.getClass())
+            return false;
         User user = (User) o;
         return Objects.equals(id, user.id) || (email != null && Objects.equals(email, user.email));
     }

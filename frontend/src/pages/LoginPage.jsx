@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getApiUrl } from '../config/api';
 import { getMedia } from '../config/media';
 import ImageWithFallback from '../components/ImageWithFallback';
 import './LoginPage.css';
@@ -11,6 +12,19 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  // Forgot Password / Email OTP Modal States
+  const [forgotModalOpen, setForgotModalOpen] = useState(false);
+  const [resetStep, setResetStep] = useState(1); // 1 = request OTP, 2 = verify OTP & new password
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [resetOtp, setResetOtp] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [resetShowPassword, setResetShowPassword] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetError, setResetError] = useState('');
+  const [resetInfo, setResetInfo] = useState('');
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -18,9 +32,95 @@ export default function LoginPage() {
 
   const heroMedia = getMedia('loginHero');
 
+  const openForgotModal = () => {
+    setResetIdentifier(email.trim());
+    setResetOtp('');
+    setResetNewPassword('');
+    setResetConfirmPassword('');
+    setResetError('');
+    setResetInfo('');
+    setResetStep(1);
+    setForgotModalOpen(true);
+  };
+
+  const handleRequestOtp = async (e) => {
+    e.preventDefault();
+    setResetError('');
+    setResetInfo('');
+    if (!resetIdentifier.trim()) {
+      setResetError('Please enter your Username or Registered Email.');
+      return;
+    }
+
+    setResetLoading(true);
+    try {
+      const res = await fetch(getApiUrl('/api/auth/forgot-password'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: resetIdentifier.trim() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'Could not send reset OTP. Check your username/email.');
+      }
+      setResetInfo(data.message || `6-digit OTP sent to ${data.maskedEmail || 'your email'}.`);
+      setResetStep(2);
+    } catch (err) {
+      setResetError(err.message);
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  const handleConfirmReset = async (e) => {
+    e.preventDefault();
+    setResetError('');
+
+    if (!resetOtp.trim()) {
+      setResetError('Please enter the 6-digit OTP sent to your email.');
+      return;
+    }
+    if (resetNewPassword.length < 6) {
+      setResetError('New password must be at least 6 characters.');
+      return;
+    }
+    if (resetNewPassword !== resetConfirmPassword) {
+      setResetError('New password and Confirm password do not match.');
+      return;
+    }
+
+    setResetLoading(true);
+    try {
+      const res = await fetch(getApiUrl('/api/auth/reset-password'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: resetIdentifier.trim(),
+          otp: resetOtp.trim(),
+          newPassword: resetNewPassword
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || 'OTP verification failed. Please try again.');
+      }
+
+      setEmail(resetIdentifier.trim());
+      setPassword('');
+      setErrorMessage('');
+      setSuccessMessage(data.message || 'Password reset successfully! Sign in with your new password.');
+      setForgotModalOpen(false);
+    } catch (err) {
+      setResetError(err.message);
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+    setSuccessMessage('');
 
     if (!email.trim() || !password) {
       setErrorMessage('Please enter both your username or institutional email and password.');
@@ -138,6 +238,13 @@ export default function LoginPage() {
               Enter your verified institutional credentials to access your designated administrative or resident portal.
             </p>
 
+            {successMessage && (
+              <div className="login-success-alert" role="status">
+                <span>&#10003;</span>
+                <div>{successMessage}</div>
+              </div>
+            )}
+
             {errorMessage && (
               <div className="login-error-alert" role="alert" aria-live="assertive">
                 <span className="error-icon">&#9888;</span>
@@ -174,6 +281,14 @@ export default function LoginPage() {
                   <label htmlFor="login-password" className="form-label">
                     Password
                   </label>
+                  <button
+                    type="button"
+                    id="btn-forgot-password"
+                    className="btn-forgot-link"
+                    onClick={openForgotModal}
+                  >
+                    Forgot password?
+                  </button>
                 </div>
                 <div className="input-with-icon">
                   <span className="input-icon" aria-hidden="true">&#128274;</span>
@@ -242,6 +357,170 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+
+      {/* Modal: Forgot Password via Email OTP */}
+      {forgotModalOpen && (
+        <div className="login-modal-backdrop" onClick={() => !resetLoading && setForgotModalOpen(false)} role="dialog" aria-modal="true">
+          <div className="login-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="login-modal-header">
+              <div>
+                <span className="hint-tag">Account Recovery &bull; Email OTP</span>
+                <h3>Reset HostelSync Password</h3>
+              </div>
+              <button
+                type="button"
+                className="login-modal-close"
+                onClick={() => setForgotModalOpen(false)}
+                disabled={resetLoading}
+                aria-label="Close"
+              >
+                &times;
+              </button>
+            </div>
+
+            {resetError && (
+              <div className="login-error-alert" role="alert" style={{ marginBottom: '1rem' }}>
+                <span className="error-icon">&#9888;</span>
+                <div className="error-content"><p>{resetError}</p></div>
+              </div>
+            )}
+
+            {resetInfo && (
+              <div className="login-success-alert" role="status" style={{ marginBottom: '1rem' }}>
+                <span>&#9993;</span>
+                <div>{resetInfo}</div>
+              </div>
+            )}
+
+            {resetStep === 1 ? (
+              <form onSubmit={handleRequestOtp} className="login-form">
+                <div className="form-group">
+                  <label htmlFor="reset-identifier" className="form-label">
+                    Username or Registered Email
+                  </label>
+                  <input
+                    id="reset-identifier"
+                    type="text"
+                    className="form-input"
+                    value={resetIdentifier}
+                    onChange={(e) => setResetIdentifier(e.target.value)}
+                    placeholder="e.g. ritik.7604 or your email"
+                    required
+                    disabled={resetLoading}
+                  />
+                  <small style={{ color: '#64748b', fontSize: '0.76rem' }}>
+                    We will email a 6-digit verification OTP to your registered address.
+                  </small>
+                </div>
+
+                <div className="login-modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setForgotModalOpen(false)}
+                    disabled={resetLoading}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    id="btn-send-reset-otp"
+                    className="btn btn-primary"
+                    disabled={resetLoading}
+                  >
+                    {resetLoading ? 'Sending OTP...' : 'Send 6-Digit OTP'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmReset} className="login-form">
+                <div className="form-group">
+                  <label htmlFor="reset-otp" className="form-label">
+                    6-Digit OTP from Email
+                  </label>
+                  <input
+                    id="reset-otp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className="form-input otp-input-box"
+                    value={resetOtp}
+                    onChange={(e) => setResetOtp(e.target.value)}
+                    placeholder="Enter 6-digit OTP"
+                    required
+                    disabled={resetLoading}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="reset-new-password" className="form-label">
+                    New Password (min 6 chars)
+                  </label>
+                  <input
+                    id="reset-new-password"
+                    type={resetShowPassword ? 'text' : 'password'}
+                    className="form-input"
+                    value={resetNewPassword}
+                    onChange={(e) => setResetNewPassword(e.target.value)}
+                    placeholder="Create strong new password"
+                    minLength={6}
+                    required
+                    disabled={resetLoading}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="reset-confirm-password" className="form-label">
+                    Confirm New Password
+                  </label>
+                  <input
+                    id="reset-confirm-password"
+                    type={resetShowPassword ? 'text' : 'password'}
+                    className="form-input"
+                    value={resetConfirmPassword}
+                    onChange={(e) => setResetConfirmPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    minLength={6}
+                    required
+                    disabled={resetLoading}
+                  />
+                </div>
+
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: '#475569', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={resetShowPassword}
+                    onChange={(e) => setResetShowPassword(e.target.checked)}
+                  />
+                  <span>Show new password</span>
+                </label>
+
+                <div className="login-modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setResetStep(1);
+                      setResetError('');
+                    }}
+                    disabled={resetLoading}
+                  >
+                    &larr; Resend OTP
+                  </button>
+                  <button
+                    type="submit"
+                    id="btn-confirm-reset-password"
+                    className="btn btn-primary"
+                    disabled={resetLoading}
+                  >
+                    {resetLoading ? 'Resetting...' : 'Reset Password'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
